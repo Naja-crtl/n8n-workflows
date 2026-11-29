@@ -1,6 +1,6 @@
 # Daily Analyst: n8n collects the numbers, a self-hosted Hermes Agent writes the report
 
-Every morning n8n gathers the day's numbers from every system (social posts and their results, leads, demo uptime, workflow failures), sends the totals to a self-hosted [Hermes Agent](https://github.com/NousResearch/hermes-agent), and posts the agent's report to Telegram. The report says what needs attention, compares the week with the week before, remembers earlier days, and ends with one concrete idea to improve the business and the single most useful action for today.
+Every morning n8n gathers the day's numbers from every system (social posts and their results, leads, demo uptime, workflow failures). On Mondays, and on any day something needs action, it sends the totals to a self-hosted [Hermes Agent](https://github.com/NousResearch/hermes-agent) and posts the agent's report to Telegram. Quiet weekdays send nothing. The report says what needs attention, compares the week with the week before, remembers earlier days, and ends with one concrete idea to improve the business and the single most useful action for today.
 
 n8n does the data work (fixed queries, no AI); the agent only reads the summary and writes. Names, emails and messages never leave n8n: Hermes receives counts and statuses only.
 
@@ -11,17 +11,17 @@ n8n does the data work (fixed queries, no AI); the agent only reads the summary 
 3. **Leads & demos** (Postgres): new and spam leads in the last 24 hours and 7 days, leads waiting for a reply, the latest check and 7-day uptime per demo, and demo alerts.
 4. **Workflow runs (24h)** (Postgres): runs and failures per workflow, read from n8n's own execution log in the same database. Manual test runs are left out.
 5. **D1: automatic jobs, posts (14 days), upcoming posts** (HTTP Request to the Cloudflare D1 API): which scheduled job ran last and where (n8n or the Cloudflare Worker standby), what was published or failed, reach and engagement per platform this week and last week, and what is scheduled next.
-6. **Build summary** (Code): turns everything into one small JSON of totals, decides whether today needs a loud notification, and builds the request for Hermes. A data source that fails is listed as missing instead of stopping the report.
+6. **Build summary** (Code): turns everything into one small JSON of totals, decides whether today needs action (a failed post, a failed workflow, a demo down, a scheduled job late), and builds the request for Hermes. On a quiet weekday it stops here: no Hermes call, no message. Mondays and a manual **Test run** always continue. A data source that fails is listed as missing instead of stopping the report.
 7. **Ask Hermes** (HTTP Request): sends the summary to Hermes' OpenAI-compatible API with a fixed `X-Hermes-Session-Key`, so its memory of earlier reports stays together, and an `Idempotency-Key`.
 8. **Format message** (Code): the report, or the plain numbers if Hermes could not answer, so a report always arrives.
-9. **Telegram report**: silent on normal days, with sound when something needs action.
+9. **Telegram report**: "🚨 Needs attention: <reasons>" with sound when something needs action (the title says what, for example "workflow Lead Capture failed 2x"), "🧠 Weekly report" on a quiet Monday and "🧪 Test report" for a manual run on a quiet weekday, both silent. The demo count ("5 of 5 up") and the list of problems are worked out by n8n and passed to Hermes, so the report can't miscount them.
 
-On Mondays the report adds a short weekly review with three improvements: marketing, getting leads, and the demos or automations.
+The Monday report adds a short weekly review with three improvements: marketing, getting leads, and the demos or automations.
 
 Example:
 
 ```
-🧠 Daily report · Friday, 13 November 2026
+🚨 Needs attention · Friday, 13 November 2026
 
 4 demos down, no leads this week
 Needs attention: all 4 demos were refused by Render's free-tier wake limit this morning. Visitors tried to open 3 of them in the last 24 hours. 1 lead is waiting for a reply.

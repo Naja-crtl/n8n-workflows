@@ -1,10 +1,10 @@
 # Demo Monitor: Cloudflare Worker results to Supabase + Telegram
 
-Collects the daily results of a Cloudflare Worker that checks demo apps hosted on Render's free tier, keeps a full history in Postgres (Supabase), and sends a Telegram report after every run. It shows which demos were already awake or had to be woken, flags slow pages, Render wake-up refusals and repeated failures, sends a weekly summary, and alerts you if the Worker didn't report at all.
+Collects the daily results of a Cloudflare Worker that checks demo apps hosted on Render's free tier, keeps a full history in Postgres (Supabase), and writes to Telegram only when a demo is down or refused. It shows which demos were already awake or had to be woken, flags slow pages, Render wake-up refusals and repeated failures, sends a weekly summary, and alerts you if the Worker didn't report at all.
 
 n8n never pings the demos itself. Free Render services sleep after inactivity and share a monthly hours budget, so the Worker's single daily wake-up stays the only check.
 
-**Version:** v1.3 (the check runs from n8n; the Worker is the standby)
+**Version:** v1.4 (quiet days send nothing; the Monday summary covers the week)
 
 **v1.3: the check runs here.** Render wakes a sleeping free service for a request from a normal address, like a visitor's browser, but refuses one from Cloudflare's shared addresses. A check running in a Cloudflare Worker was therefore refused every morning while the demos were fine. Now the **Daily 07:50 demo check** in this workflow wakes each demo through its Render address directly (and measures how long it took), times the start page, checks the public address through the demo-proxy, and feeds the results into the same path as the Worker's webhook. It also records the run in the Worker's D1 database, so the Worker's own 08:00 check stands by and only runs if this one didn't.
 
@@ -17,13 +17,12 @@ n8n never pings the demos itself. Free Render services sleep after inactivity an
 3. **Acknowledge**: replies `202` to the Worker right away.
 4. **Store results** (Postgres): one row per demo in `ops.demo_checks`. A retried delivery of the same run is ignored.
 5. **Get stats & baselines** (Postgres): for each demo, the 7-day uptime, its usual start-page load time from earlier runs (last 14 days), and how many runs in a row it has failed.
-6. **Build report** (Code) and **Telegram report**: one message per run.
+6. **Build report** (Code) and **Telegram report**: a message only when at least one demo is down or refused (with sound). On a quiet day nothing is sent: uptime and page times are in the Monday summary. A manual **Test demo check** always reports, silently. The message shows every demo:
    - ✅ up: **already awake** or **woke up**, with the start page load time
    - 🐢 **slow page**: at least twice as slow and 2 seconds slower than usual (needs 3 earlier runs as a baseline), or over 10 seconds
    - ⛔ **Render refused to wake it**: Render's free-tier wake-up limit, not a broken app (visitors still can't open it)
    - ❌ **down**: any other failure, with a shortened reason (full details stay in `ops.demo_checks`)
    - Failure streaks are shown once a demo has failed 2 runs in a row
-   - Silent unless a demo is down or refused. Slow pages arrive silently.
 
 **Missed-run check** (second trigger)
 
@@ -37,7 +36,7 @@ n8n never pings the demos itself. Free Render services sleep after inactivity an
 2. **Get weekly stats**: per demo, the last 7 days compared with the 7 days before.
 3. **Telegram weekly summary**: overall uptime, each demo's uptime, how often it was woken or refused by Render, average and slowest page load, and notable changes from last week. Sent silently.
 
-Example daily report:
+Example alert:
 
 ```
 🚨 Demo check: 2 of 4 down
@@ -126,6 +125,7 @@ order by day;
 
 ## Changelog
 
+- **v1.4**: no daily "all up" message. The report is sent only when a demo is down or refused, and it rings; slow pages are left to the Monday summary. A manual test run still reports.
 - **v1.3**: the daily check runs from n8n (07:50 Dubai): one wake request per demo to its Render address, wake time measured, start page timed (redirects kept on the Render address), public address checked. The run is recorded in D1 so the Worker's check stands by. The Worker's webhook stays as its fallback.
 
 - **v1.2**: follows the Worker's new check (one wake request, a 5-minute wait only if asleep, no polling): shows already awake vs woke up, slow-page warning based on page load time, Render wake-up refusals as their own status, shorter failure reasons; new `was_asleep` column.
