@@ -1,4 +1,4 @@
-# Demo Alerts: visitor couldn't open a demo, to Supabase + Telegram
+# Demo Alerts: demo-proxy visitor alerts to Supabase + Telegram
 
 Telegram message when a visitor wakes a demo, when it opens, and an alert when it doesn't start. The demo-proxy Cloudflare Worker (in front of the demos on Render's free tier) sends the alert. Separate from [Demo Monitor](../demo-monitor/), which handles the daily check.
 
@@ -10,7 +10,7 @@ Telegram message when a visitor wakes a demo, when it opens, and an alert when i
 2. **Validate & format** (Code): checks the payload and builds the Telegram message. Bad payloads are rejected.
 3. **Acknowledge**: replies `202` right away.
 4. **Store alert** (Postgres): one row in `ops.demo_alerts`. A retried delivery is ignored. If saving fails, the alerts below still go out.
-5. **Telegram alert**: sent with sound, to the monitoring bot. Every message starts with "🚨" and contains "couldn't open the demo", so a phone automation (for example MacroDroid on Android) can turn it into a ringing alarm.
+5. **Telegram alert**: sent with sound, to the monitoring bot. The two problem alerts (`refused`, `slow`) start with "🚨" and contain "couldn't open the demo", so a phone automation (for example MacroDroid on Android) can turn them into a ringing alarm.
 
 demo-proxy only sends a message after a visitor's request, and nothing when the demo is already awake:
 

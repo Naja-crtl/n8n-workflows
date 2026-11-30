@@ -1,20 +1,25 @@
-# Demo Monitor: Cloudflare Worker results to Supabase + Telegram
+# Demo Monitor: daily demo check to Supabase + Telegram
 
-Collects the daily results of a Cloudflare Worker that checks demo apps hosted on Render's free tier, keeps a full history in Postgres (Supabase), and writes to Telegram only when a demo is down or refused. It shows which demos were already awake or had to be woken, flags slow pages, Render wake-up refusals and repeated failures, sends a weekly summary, and alerts you if the Worker didn't report at all.
+Checks every morning that each demo app hosted on Render's free tier wakes up and opens, keeps a full history in Postgres (Supabase), and writes to Telegram only when a demo is down or refused. It shows which demos were already awake or had to be woken, flags slow pages, Render wake-up refusals and repeated failures, sends a weekly summary, and alerts you if no check ran at all.
 
-n8n never pings the demos itself. Free Render services sleep after inactivity and share a monthly hours budget, so the Worker's single daily wake-up stays the only check.
+The check runs here in n8n because Render wakes a sleeping free service for a request from a normal address (a visitor's browser, this server) but refuses one from Cloudflare's shared addresses. A Cloudflare Worker's check stands by: n8n records each run in the Worker's D1 database, and the Worker only runs its own check (and posts its results to this workflow's webhook) if n8n missed one. Free Render services share a monthly hours budget, so there is still only one wake-up per demo per day.
 
 **Version:** v1.4 (quiet days send nothing; the Monday summary covers the week)
 
-**v1.3: the check runs here.** Render wakes a sleeping free service for a request from a normal address, like a visitor's browser, but refuses one from Cloudflare's shared addresses. A check running in a Cloudflare Worker was therefore refused every morning while the demos were fine. Now the **Daily 07:50 demo check** in this workflow wakes each demo through its Render address directly (and measures how long it took), times the start page, checks the public address through the demo-proxy, and feeds the results into the same path as the Worker's webhook. It also records the run in the Worker's D1 database, so the Worker's own 08:00 check stands by and only runs if this one didn't.
-
 ## How it works
 
-**Results** (Webhook trigger)
+**Daily check** (main trigger)
 
-1. **Worker results**: receives the Worker's POST, protected by a secret header (Header Auth).
+1. **Daily 07:50 demo check** (Asia/Dubai), or **Test demo check** when run by hand.
+2. **Check settings** (Code): the one place to change settings: the demo list (each demo's Render address and public address), timeouts, and the Cloudflare account and D1 database ids.
+3. **Check demos** (Code): for every demo at once: one wake request to `/health` on its Render address (Render holds it while the app boots, up to 100 s), one more look 30 s later if the first answer wasn't the app, the start page timed (redirects kept on the Render address), and the public address checked through the demo-proxy (`/robots.txt`, answered by the proxy, so no visitor alert is sent). A demo that took over 5 s to answer counts as woken. The result has the same shape as the Worker's payload, so it continues at **Validate & flatten** below.
+4. **D1: record run** (HTTP Request): writes the run to the Worker's `cron_runs` table, so the Worker's 08:00 standby check knows it doesn't need to run.
+
+**Results** (shared by the daily check and the Worker's webhook)
+
+1. **Worker results** (Webhook): receives the standby Worker's POST, protected by a secret header (Header Auth). Used only on days n8n missed its run.
 2. **Validate & flatten** (Code): checks the payload and turns it into one item per demo. Bad payloads are rejected.
-3. **Acknowledge**: replies `202` to the Worker right away.
+3. **Acknowledge**: replies `202` to the Worker right away (does nothing on n8n's own check).
 4. **Store results** (Postgres): one row per demo in `ops.demo_checks`. A retried delivery of the same run is ignored.
 5. **Get stats & baselines** (Postgres): for each demo, the 7-day uptime, its usual start-page load time from earlier runs (last 14 days), and how many runs in a row it has failed.
 6. **Build report** (Code) and **Telegram report**: a message only when at least one demo is down or refused (with sound). On a quiet day nothing is sent: uptime and page times are in the Monday summary. A manual **Test demo check** always reports, silently. The message shows every demo:
@@ -26,9 +31,9 @@ n8n never pings the demos itself. Free Render services sleep after inactivity an
 
 **Missed-run check** (second trigger)
 
-1. **Daily 08:30 missed-run check** (Asia/Dubai, 30 minutes after the Worker's 04:00 UTC / 08:00 Dubai run).
+1. **Daily 08:30 missed-run check** (Asia/Dubai, 40 minutes after n8n's 07:50 check and 30 minutes after the Worker's 08:00 standby).
 2. **Count today's results**: rows received in the last 3 hours.
-3. If none arrived, **Telegram missed-run alert**. This catches a broken cron, a wrong secret, or an unpublished workflow.
+3. If none arrived, **Telegram missed-run alert**. This catches a check that neither n8n nor the Worker ran, a wrong secret, or an unpublished workflow.
 
 **Weekly summary** (third trigger)
 
@@ -39,11 +44,12 @@ n8n never pings the demos itself. Free Render services sleep after inactivity an
 Example alert:
 
 ```
-🚨 Demo check: 2 of 4 down
-09 Nov, 08:00 (Dubai)
+🚨 Demo check: 2 of 5 down
+09 Nov, 07:50 (Dubai)
 
 ✅ AutoServicePro: already awake, page 0.8s · 7d 100%
 🐢 FuelStationPro: woke up, slow page 7.4s (usually 0.9s) · 7d 100%
+✅ Ghalleh: woke up, page 1.1s · 7d 100%
 ❌ MarginTracker: DOWN · 7d 86%
      did not wake up within 5 minutes (health check answered 502, ...)
 ⛔ StockPOS: Render refused to wake it (2 runs in a row) · 7d 71%
@@ -58,13 +64,15 @@ Example weekly summary:
 📅 Weekly demo summary
 03 Nov to 09 Nov
 
-Overall: 89% (25/28 checks passed)
+Overall: 91% (32/35 checks passed)
 ⛔ 2 failed checks were Render refusing to wake a demo
 
 ✅ AutoServicePro: 100% up (7/7)
      page avg 0.8s, slowest 0.9s
 ✅ FuelStationPro: 100% up (7/7)
      woken 1× · page avg 1.8s, slowest 7.4s
+✅ Ghalleh: 100% up (7/7)
+     woken 3× · page avg 1.1s, slowest 1.4s
 🟡 MarginTracker: 86% up (6/7), was 100%
      woken 1× · page avg 1.0s, slowest 1.0s
 ❌ StockPOS: 71% up (5/7), was 100%
@@ -76,6 +84,7 @@ Overall: 89% (25/28 checks passed)
 | n8n credential type | Used by node | Notes |
 |---|---|---|
 | Header Auth | Worker results | Name `X-Webhook-Secret`, value: a long random secret (`openssl rand -hex 32`). The same value goes into the Worker as a secret. |
+| Header Auth | D1: record run | Name `Authorization`, value `Bearer <Cloudflare API token>`. The token needs only **D1: Edit** on the account. |
 | Postgres | Store results, Get stats & baselines, Count today's results, Get weekly stats | Same Supabase Session pooler credential as the other workflows (SSL Require, Ignore SSL Issues on). |
 | Telegram API | Telegram report, Telegram missed-run alert, Telegram weekly summary | A dedicated monitoring bot from @BotFather, separate from the leads bot. Send it `/start` once so it can message you. |
 
@@ -87,19 +96,23 @@ Overall: 89% (25/28 checks passed)
 4. In **Worker results**, create a **Header Auth** credential: Name `X-Webhook-Secret`, Value: the secret.
 5. Select your Postgres credential in the four Postgres nodes.
 6. Select the monitoring bot's Telegram credential and replace `YOUR_TELEGRAM_CHAT_ID` in all three Telegram nodes.
-7. Optional but recommended: import [Error Alerts](../error-alerts/) and select it under **Settings > Error workflow**, so a failing step is reported instead of failing silently.
-8. Test with the `curl` example in [`worker-integration.md`](worker-integration.md).
-9. **Publish**, then add the production URL and the secret to the Worker (see [`worker-integration.md`](worker-integration.md)).
+7. In **Check settings**, list your demos and fill in `cf_account` and `d1_database`. In **D1: record run**, create the Cloudflare **Header Auth** credential. Without a standby Worker, delete **D1: record run**.
+8. Optional but recommended: import [Error Alerts](../error-alerts/) and select it under **Settings > Error workflow**, so a failing step is reported instead of failing silently.
+9. Run **Test demo check** once: it always reports, silently. Test the webhook with the `curl` example in [`worker-integration.md`](worker-integration.md).
+10. **Publish**, then add the production URL and the secret to the Worker (see [`worker-integration.md`](worker-integration.md)).
 
 ## Configuration
 
 | Setting | Where | Default |
 |---|---|---|
+| Demos to check | Check settings code | 5 demos, Render address + public address each |
+| Daily check time | Daily 07:50 demo check node | 07:50 Asia/Dubai (workflow timezone) |
+| Wake timeout, retry, "woken" threshold | Check settings code | 100 s, one retry after 30 s, over 5 s counts as woken |
 | Webhook path | Worker results node | `demo-checks` |
 | Slow page rule | Build report code (constants at the top) | 2× and 2s slower than usual, or over 10 seconds; needs 3 earlier runs |
 | Baseline window | Get stats & baselines query | Last 14 days |
 | Uptime window in daily report | Get stats & baselines query | 7 days |
-| Missed-run check time | Daily 08:30 missed-run check node | 08:30 Asia/Dubai (Worker runs 04:00 UTC = 08:00 Dubai) |
+| Missed-run check time | Daily 08:30 missed-run check node | 08:30 Asia/Dubai (n8n checks at 07:50, the Worker stands by at 08:00) |
 | Missed-run window | Count today's results query | Last 3 hours |
 | Weekly summary time | Monday 08:45 weekly summary node | Monday 08:45 Asia/Dubai |
 
@@ -136,5 +149,4 @@ order by day;
 ## Ideas for extending it
 
 - Phone call alerts for failures (Telegram voice call via CallMeBot).
-- Feed these results into a combined daily report with the other workflows.
 - Public read-only status endpoint for a portfolio website.

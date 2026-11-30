@@ -22,9 +22,10 @@ The tools return what the dashboard shows: totals, company names, statuses. The 
 
 ## Setup
 
-1. Dashboards API: `OPENROUTER_API_KEY` in its env file; `ask.py` next to `main.py`.
-2. Slack app (the same one as the Intake Agent): add the slash command `/ask` with request URL `https://<n8n host>/webhook/leads-ask` and the `commands` scope (see `../intake-agent/slack-app-manifest.json`), then reinstall the app.
-3. Import `workflow.json`, set **Error workflow** to Error Alerts, publish.
+1. Server `.env`: `SLACK_SIGNING_SECRET` from the Slack app (the workflow reads it with `$env`).
+2. Dashboards API: `OPENROUTER_API_KEY` (and optionally `ASK_MODELS`) in `/etc/dashboards-api.env`; `ask.py` next to `main.py`. n8n reaches it at `http://host.docker.internal:8101`.
+3. Slack app (the same one as the Intake Agent): add the slash command `/ask` with request URL `https://<n8n host>/webhook/leads-ask` and the `commands` scope (see `../intake-agent/slack-app-manifest.json`), then reinstall the app.
+4. Import `workflow.json`, set **Error workflow** to Error Alerts, publish.
 
 `workflow.json` is generated: edit `build.mjs`, then run `node build.mjs`.
 

@@ -28,7 +28,7 @@ The workflow has five parts, each with a note on the canvas.
 |---|---|---|
 | Basic Auth | Add a client, New post | Operator only. The forms are public URLs, so this login is required. |
 | Postgres | every Postgres node | Same Supabase credential as the other workflows. Its user must be able to read `vault.decrypted_secrets` (the default `postgres` user can). |
-| SMTP | Send failure alert, Send preview, Send report | Any SMTP provider, for example Brevo (free, 300 emails a day). |
+| SMTP | Failure email, Preview email, Report email | Any SMTP provider, for example Brevo (free, 300 emails a day). |
 | Header Auth | Gemini analysis | Name `x-goog-api-key`, value: a key from aistudio.google.com. |
 
 Each client's Meta Page token is not an n8n credential. It lives in Supabase Vault as `meta_token:<client id>`, so adding a client never means editing the workflow.

@@ -1,6 +1,6 @@
 # Worker integration
 
-How a Cloudflare Worker (or any checker) reports results to this workflow.
+How a Cloudflare Worker (or any checker) reports results to this workflow. Since v1.3 the daily check runs inside n8n itself; the Worker's check is the standby, and only runs and reports here on days n8n missed its run.
 
 ## Endpoint
 
@@ -44,7 +44,7 @@ X-Webhook-Secret: <shared secret>
 
 ## Schedule
 
-Run the check daily at **04:00 UTC** (08:00 Asia/Dubai). The workflow's missed-run alert fires at 08:30 Dubai if nothing has arrived.
+Run the standby check daily at **04:00 UTC** (08:00 Asia/Dubai), after n8n's own 07:50 check, and skip it when D1 `cron_runs` shows n8n already ran today. The workflow's missed-run alert fires at 08:30 Dubai if nothing has arrived.
 
 ## Worker side (TypeScript example)
 

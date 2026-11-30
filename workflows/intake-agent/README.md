@@ -1,11 +1,15 @@
 # Intake Agent
 
-Turns a discovery call into the client's architecture and access document. A call transcript comes in from GoHighLevel, an LLM extracts the client's systems, goals, integrations and risks as structured JSON, a small FastAPI service checks it and writes the document, and a Slack message with Approve and Reject buttons lets a person sign it off before anything is saved or shared.
+Turns a discovery call, or a new lead's message, into the client's architecture and access document. A call transcript comes in from GoHighLevel (or a genuine lead from [Lead Capture](../lead-capture/)), an LLM extracts the client's systems, goals, integrations and risks as structured JSON, a small FastAPI service checks it and writes the document, and a Slack message with Approve and Reject buttons lets a person sign it off before anything is saved or shared.
 
 ## How it works
 
-1. **Trigger**: GoHighLevel webhook when a call note or transcript is added to a contact.
-2. **Extract**: Gemini gets the text and the JSON schema from the service (`GET /schema`, with references inlined) and must answer in that shape. If Gemini still fails after 3 tries (rate limit, "high demand", outage), one OpenRouter request takes over with three free models that support exact JSON output (`nvidia/nemotron-3.5-super-vl`, then `inclusionai/ling-3.2-flash`, then `baidu/ernie-5.5-flash-preview`): OpenRouter moves to the next model when one is busy, and `require_parameters` keeps it to models that honour the schema. The model that answered is saved with the intake.
+1. **Trigger**, two ways in:
+   - **GHL call note** (Webhook, `POST /webhook/intake`, secret header `X-Intake-Key`): GoHighLevel sends it when a call note or transcript is added to a contact.
+   - **New lead (from Lead Capture)** (Execute Workflow trigger): Lead Capture passes the `lead_id` of every genuine lead; **Load lead** reads it from `crm.leads`.
+
+   **Read transcript** removes names, emails and phone numbers from the text before any model sees it (they stay in Supabase), and stops if a lead has no usable message.
+2. **Extract**: Gemini (`gemini-flash-latest`) gets the text and the JSON schema from the service (`GET /schema`, with references inlined) and must answer in that shape. If Gemini still fails after 3 tries (rate limit, "high demand", outage), one OpenRouter request takes over with three free models that support exact JSON output (`nvidia/nemotron-3.5-super-vl`, then `inclusionai/ling-3.2-flash`, then `baidu/ernie-5.5-flash-preview`): OpenRouter moves to the next model when one is busy, and `require_parameters` keeps it to models that honour the schema. The model that answered is saved with the intake.
 3. **Render**: n8n posts the JSON to the service (`POST /render`), which checks it again and returns the document in Markdown, with a table of the access to request and a data flow diagram.
 4. **Approve**: a Slack message shows the summary with **Approve** and **Reject** buttons.
 5. **Output**: the draft is saved in Supabase as `pending`. Approve marks it approved and attaches the document to the message's thread as a `.md` file; Reject marks it rejected. Either way the message is replaced with who decided, so the buttons can't be clicked twice. Slack's signature is checked on every click.
@@ -61,15 +65,26 @@ handle_path /intake/* {
 
 | n8n credential type | Used by node | Notes |
 |---|---|---|
+| Header Auth | GHL call note | Name `X-Intake-Key`, a long random secret; the same value goes into the GoHighLevel webhook (and `test.sh`) |
 | Header Auth | Render document | Name `Authorization`, value `Bearer ` + the token from `/etc/intake-service.env` |
-| Slack API | Ask for approval, Get upload URL, Share in thread | Bot token of the Slack app (`chat:write`, `files:write`) |
-| Postgres | Save draft, Record decision, Delete old rejected | Supabase, EU region |
+| Slack API | Ask for approval (Slack), Get upload URL (Slack), Share in thread (Slack) | Bot token of the Slack app (`chat:write`, `files:write`) |
+| Postgres | Load lead, Save draft, Record decision, Delete old rejected | Supabase, EU region |
 | Header Auth | Extract intake (Gemini) | Name `x-goog-api-key`, a key from aistudio.google.com |
 | Header Auth | Fallback: OpenRouter (free) | Name `Authorization`, value `Bearer ` + an OpenRouter key |
 
 The Slack signing secret goes in the server's `.env` as `SLACK_SIGNING_SECRET` (the workflow reads it with `$env`).
 
 Secrets live in Bitwarden (moving them there is on the to-do list) and in the server's env files only: never in this repo, in workflow exports, or in chat.
+
+## Setup
+
+1. Run [`setup.sql`](setup.sql) in the Supabase **SQL Editor** (creates `intake.intakes`).
+2. Deploy the service (above) and note its token.
+3. Create the Slack app from [`slack-app-manifest.json`](slack-app-manifest.json) (replace `YOUR_N8N_HOST`; the same app also carries the NB Assistant's `/ask` command), install it, and invite the bot to the approval channel. Put its signing secret in the server's `.env` as `SLACK_SIGNING_SECRET`.
+4. Import `workflow.json` and select the credentials above.
+5. In Lead Capture, point **Start intake** at this workflow.
+6. Publish, then test with `./test.sh <n8n host>`: it sends [`sample-transcript.txt`](sample-transcript.txt) to the webhook, and the approval message should appear in Slack.
+7. Optional: select [Error Alerts](../error-alerts/) under **Settings > Error workflow**.
 
 ## Build
 
