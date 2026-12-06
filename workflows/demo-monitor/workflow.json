@@ -14,14 +14,14 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        0,
+        -660,
         0
       ],
       "webhookId": "165eb74c-91c0-4597-abd8-2c0d68fea515"
     },
     {
       "parameters": {
-        "jsCode": "// Validate the Worker's payload and output one item per demo.\nconst body = $json.body ?? {};\nconst errors = [];\n\nconst ranAt = new Date(body.ran_at);\nif (!body.ran_at || isNaN(ranAt)) errors.push('ran_at missing or not a valid ISO date');\nif (!Array.isArray(body.demos) || body.demos.length === 0) errors.push('demos must be a non-empty array');\nif (Array.isArray(body.demos) && body.demos.length > 50) errors.push('too many demos (max 50)');\nif (errors.length) throw new Error('Invalid payload: ' + errors.join('; '));\n\nconst int = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Number(v)) : null);\nconst text = (v, max) => (v === null || v === undefined || v === '' ? null : String(v).slice(0, max));\n\nreturn body.demos.map((d, i) => {\n  const name = String(d?.name ?? '').trim();\n  if (!/^[\\w .-]{1,60}$/.test(name)) throw new Error(`Invalid demo name at index ${i}`);\n  if (typeof d.ok !== 'boolean') throw new Error(`\"ok\" must be true or false for ${name}`);\n  return {\n    json: {\n      run_at: ranAt.toISOString(),\n      demo: name,\n      ok: d.ok,\n      wake_ms: int(d.wake_ms),\n      page_ms: int(d.page_ms),\n      was_asleep: typeof d.was_asleep === 'boolean' ? d.was_asleep : null,\n      status_code: int(d.status_code),\n      problem: text(d.problem, 500),\n      details: d.details && typeof d.details === 'object' ? JSON.stringify(d.details).slice(0, 4000) : null,\n      source: text(body.source, 60) ?? 'cloudflare-worker',\n    },\n  };\n});"
+        "jsCode": "// Validate the Worker's payload and output one item per demo.\n// From the Worker's webhook, or from \"Check demos\" (n8n's own check)\nconst body = ($('Worker results').isExecuted ? $('Worker results').first().json.body : $json.body) ?? {};\nconst errors = [];\n\nconst ranAt = new Date(body.ran_at);\nif (!body.ran_at || isNaN(ranAt)) errors.push('ran_at missing or not a valid ISO date');\nif (!Array.isArray(body.demos) || body.demos.length === 0) errors.push('demos must be a non-empty array');\nif (Array.isArray(body.demos) && body.demos.length > 50) errors.push('too many demos (max 50)');\nif (errors.length) throw new Error('Invalid payload: ' + errors.join('; '));\n\nconst int = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Number(v)) : null);\nconst text = (v, max) => (v === null || v === undefined || v === '' ? null : String(v).slice(0, max));\n\nreturn body.demos.map((d, i) => {\n  const name = String(d?.name ?? '').trim();\n  if (!/^[\\w .-]{1,60}$/.test(name)) throw new Error(`Invalid demo name at index ${i}`);\n  if (typeof d.ok !== 'boolean') throw new Error(`\"ok\" must be true or false for ${name}`);\n  return {\n    json: {\n      run_at: ranAt.toISOString(),\n      demo: name,\n      ok: d.ok,\n      wake_ms: int(d.wake_ms),\n      page_ms: int(d.page_ms),\n      was_asleep: typeof d.was_asleep === 'boolean' ? d.was_asleep : null,\n      status_code: int(d.status_code),\n      problem: text(d.problem, 500),\n      details: d.details && typeof d.details === 'object' ? JSON.stringify(d.details).slice(0, 4000) : null,\n      source: text(body.source, 60) ?? 'cloudflare-worker',\n    },\n  };\n});"
       },
       "id": "be0d4ff1-d908-4e0f-8d4d-dc1aa16057b6",
       "name": "Validate & flatten",
@@ -88,7 +88,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Build the Telegram report: status per demo, 7-day uptime, slow pages, Render refusals and failure streaks.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst secs = (ms) => (ms / 1000).toFixed(1) + 's';\nconst short = (s, n = 160) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '...' : s; };\n\n// Slow-page rule: needs at least 3 earlier successful runs as a baseline.\nconst MIN_BASELINE_RUNS = 3;\nconst SLOW_FACTOR = 2;           // twice as slow as usual...\nconst SLOW_MIN_EXTRA_MS = 2000;  // ...and at least 2s slower\nconst SLOW_ABSOLUTE_MS = 10000;  // any start page over 10s is always slow\n\nconst run = $('Validate & flatten').all().map((i) => i.json);\nconst stats = Object.fromEntries(\n  $input.all().filter((i) => i.json.demo).map((i) => [i.json.demo, i.json])\n);\n\nlet down = 0, refused = 0, slow = 0, woke = 0;\nconst lines = run\n  .sort((a, b) => a.demo.localeCompare(b.demo))\n  .map((d) => {\n    const s = stats[d.demo] ?? {};\n    const week = s.uptime_pct != null ? ` · 7d ${s.uptime_pct}%` : '';\n    const streak = Number(s.fail_streak) >= 2 ? ` (${s.fail_streak} runs in a row)` : '';\n\n    if (!d.ok) {\n      down++;\n      if (/^Render refused to wake/i.test(d.problem ?? '')) {\n        refused++;\n        return `⛔ <b>${esc(d.demo)}</b>: Render refused to wake it${streak}${week}`;\n      }\n      const why = d.problem ? `\\n     ${esc(short(d.problem))}` : '';\n      return `❌ <b>${esc(d.demo)}</b>: DOWN${streak}${week}${why}`;\n    }\n\n    if (d.was_asleep === true) woke++;\n    const state = d.was_asleep === true ? 'woke up'\n      : d.was_asleep === false ? 'already awake'\n      : d.wake_ms != null ? `woke in ${secs(d.wake_ms)}` : 'up';\n\n    if (d.page_ms == null) return `✅ <b>${esc(d.demo)}</b>: ${state}${week}`;\n\n    const usual = Number(s.usual_page_ms);\n    const hasBaseline = Number(s.baseline_runs) >= MIN_BASELINE_RUNS && usual > 0;\n    const isSlow =\n      d.page_ms > SLOW_ABSOLUTE_MS ||\n      (hasBaseline && d.page_ms > usual * SLOW_FACTOR && d.page_ms - usual >= SLOW_MIN_EXTRA_MS);\n\n    if (isSlow) {\n      slow++;\n      const vs = hasBaseline ? ` (usually ${secs(usual)})` : '';\n      return `🐢 <b>${esc(d.demo)}</b>: ${state}, slow page ${secs(d.page_ms)}${vs}${week}`;\n    }\n    return `✅ <b>${esc(d.demo)}</b>: ${state}, page ${secs(d.page_ms)}${week}`;\n  });\n\n// Quiet days send nothing: the Monday summary covers uptime and page times. Only a down or refused demo writes.\n// A manual run of \"Test demo check\" always reports, so a test shows its result.\nconst manual = (() => { try { return $('Test demo check').isExecuted; } catch { return false; } })();\nif (down === 0 && !manual) return [];\n\nconst when = DateTime.fromISO(run[0].run_at).setZone('Asia/Dubai').toFormat('dd LLL, HH:mm');\nconst header = down ? `🚨 <b>Demo check: ${down} of ${run.length} down</b>` : `🟢 <b>Demo check: all ${run.length} up</b> (test run)`;\n\nlet footer = '';\nif (refused) footer = `\\n\\n<i>⛔ = Render's wake-up limit. The app isn't broken, but visitors can't open it until Render allows it to start again. Full details are in ops.demo_checks.</i>`;\n\nreturn [{\n  json: {\n    text: `${header}\\n<i>${when} (Dubai)</i>\\n\\n${lines.join('\\n')}${footer}`,\n    silent: down === 0, // a real alert rings; a test run arrives silently\n    down, refused, slow, woke,\n  },\n}];"
+        "jsCode": "// Build the Telegram report: status per demo, 7-day uptime, slow pages, Render refusals and failure streaks.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst secs = (ms) => (ms / 1000).toFixed(1) + 's';\nconst short = (s, n = 160) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n) + '...' : s; };\n\n// Slow-page rule, from Settings\nconst cfg = $('Settings').first().json;\nconst MIN_BASELINE_RUNS = cfg.slow_min_baseline_runs;\nconst SLOW_FACTOR = cfg.slow_factor;\nconst SLOW_MIN_EXTRA_MS = cfg.slow_min_extra_ms;\nconst SLOW_ABSOLUTE_MS = cfg.slow_absolute_ms;\n\nconst run = $('Validate & flatten').all().map((i) => i.json);\nconst stats = Object.fromEntries(\n  $input.all().filter((i) => i.json.demo).map((i) => [i.json.demo, i.json])\n);\n\nlet down = 0, refused = 0, slow = 0, woke = 0;\nconst lines = run\n  .sort((a, b) => a.demo.localeCompare(b.demo))\n  .map((d) => {\n    const s = stats[d.demo] ?? {};\n    const week = s.uptime_pct != null ? ` · 7d ${s.uptime_pct}%` : '';\n    const streak = Number(s.fail_streak) >= 2 ? ` (${s.fail_streak} runs in a row)` : '';\n\n    if (!d.ok) {\n      down++;\n      if (/^Render refused to wake/i.test(d.problem ?? '')) {\n        refused++;\n        return `⛔ <b>${esc(d.demo)}</b>: Render refused to wake it${streak}${week}`;\n      }\n      const why = d.problem ? `\\n     ${esc(short(d.problem))}` : '';\n      return `❌ <b>${esc(d.demo)}</b>: DOWN${streak}${week}${why}`;\n    }\n\n    if (d.was_asleep === true) woke++;\n    const state = d.was_asleep === true ? 'woke up'\n      : d.was_asleep === false ? 'already awake'\n      : d.wake_ms != null ? `woke in ${secs(d.wake_ms)}` : 'up';\n\n    if (d.page_ms == null) return `✅ <b>${esc(d.demo)}</b>: ${state}${week}`;\n\n    const usual = Number(s.usual_page_ms);\n    const hasBaseline = Number(s.baseline_runs) >= MIN_BASELINE_RUNS && usual > 0;\n    const isSlow =\n      d.page_ms > SLOW_ABSOLUTE_MS ||\n      (hasBaseline && d.page_ms > usual * SLOW_FACTOR && d.page_ms - usual >= SLOW_MIN_EXTRA_MS);\n\n    if (isSlow) {\n      slow++;\n      const vs = hasBaseline ? ` (usually ${secs(usual)})` : '';\n      return `🐢 <b>${esc(d.demo)}</b>: ${state}, slow page ${secs(d.page_ms)}${vs}${week}`;\n    }\n    return `✅ <b>${esc(d.demo)}</b>: ${state}, page ${secs(d.page_ms)}${week}`;\n  });\n\n// Quiet days send nothing: the Monday summary covers uptime and page times. Only a down or refused demo writes.\n// A manual run of \"Test demo check\" always reports, so a test shows its result.\nconst manual = (() => { try { return $('Test demo check').isExecuted; } catch { return false; } })();\nif (down === 0 && !manual) return [];\n\nconst when = DateTime.fromISO(run[0].run_at).setZone($now.zone).toFormat('dd LLL, HH:mm');\nconst header = down ? `🚨 <b>Demo check: ${down} of ${run.length} down</b>` : `🟢 <b>Demo check: all ${run.length} up</b> (test run)`;\n\nlet footer = '';\nif (refused) footer = `\\n\\n<i>⛔ = Render's wake-up limit. The app isn't broken, but visitors can't open it until Render allows it to start again. Full details are in ops.demo_checks.</i>`;\n\nreturn [{\n  json: {\n    text: `${header}\\n<i>${when}</i>\\n\\n${lines.join('\\n')}${footer}`,\n    silent: down === 0, // a real alert rings; a test run arrives silently\n    down, refused, slow, woke,\n  },\n}];"
       },
       "id": "c0ef1313-f484-49f8-86df-2818e92b1225",
       "name": "Build report",
@@ -101,7 +101,7 @@
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $json.text }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
+        -660,
         320
       ]
     },
@@ -188,8 +188,8 @@
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=⚠️ <b>No demo check received today</b>\n\nThe Cloudflare Worker didn't report by 08:30 (Dubai). Check the Worker's cron logs, the webhook secret, and whether this workflow is published.",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
+        "text": "=⚠️ <b>No demo check received today</b>\n\nNo results were recorded in the last 3 hours. Check this workflow's Executions for the daily check, whether it is published, and (with the standby Worker) the Worker's logs and webhook secret.",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
@@ -206,7 +206,7 @@
     },
     {
       "parameters": {
-        "content": "## Demo Monitor v1.3\nDaily demo check runs here at 07:50 Dubai (Render refuses wake-ups from Cloudflare Workers). The Worker's webhook stays as its standby.\n1. Run `setup.sql` in Supabase once\n2. *Check settings*: Cloudflare account ID and D1 database ID\n3. *D1: record run*: **Header Auth** with the Cloudflare API token\n4. *Worker results*: **Header Auth** (`X-Webhook-Secret`), same secret as the Worker\n5. Select **Postgres** in the four Postgres nodes\n6. Select the **monitoring bot** and set your chat ID in all three Telegram nodes\n7. Settings > Error workflow: **Error Alerts**, then Publish",
+        "content": "## Demo Monitor v1.5\nDaily demo check runs here (Render refuses wake-ups from Cloudflare Workers). A Worker can stand by and post to the webhook.\n1. Run `setup.sql` in Supabase once\n2. **Settings**: your demos, Telegram chat ID, thresholds. Time zone: workflow settings\n3. Select **Postgres** in the four Postgres nodes, and the **monitoring bot** in the three Telegram nodes\n4. *Worker results*: **Header Auth** (`X-Webhook-Secret`), same secret as the Worker\n5. Standby Worker only: turn on *D1: record run* (**Header Auth** with the Cloudflare API token) and fill the D1 ids in Settings\n6. Workflow settings > Error workflow: **Error Alerts**, then Publish",
         "height": 320,
         "width": 440
       },
@@ -215,7 +215,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
+        -1160,
         -760
       ]
     },
@@ -239,7 +239,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
+        -660,
         640
       ]
     },
@@ -261,7 +261,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Weekly summary: last 7 days per demo, compared with the 7 days before.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = $input.all().map((i) => i.json).filter((r) => r.demo);\n\nconst end = $now.setZone('Asia/Dubai');\nconst range = `${end.minus({ days: 6 }).toFormat('dd LLL')} to ${end.toFormat('dd LLL')}`;\n\nif (rows.length === 0) {\n  return [{ json: { text: `📅 <b>Weekly demo summary</b>\\n<i>${range}</i>\\n\\nNo demo checks were recorded in the last 7 days.` } }];\n}\n\nconst pct = (ok, n) => (n > 0 ? Math.round((100 * ok) / n) : null);\nlet totalChecks = 0, totalPassed = 0, totalRefused = 0;\n\nconst lines = rows.map((r) => {\n  const checks = Number(r.checks), passed = Number(r.passed), refused = Number(r.refused), woke = Number(r.woke);\n  totalChecks += checks; totalPassed += passed; totalRefused += refused;\n  const up = pct(passed, checks);\n  const prevUp = pct(Number(r.prev_passed), Number(r.prev_checks));\n\n  const icon = checks === 0 ? '⚪' : up === 100 ? '✅' : up >= 80 ? '🟡' : '❌';\n  let line = `${icon} <b>${esc(r.demo)}</b>: ${up ?? '-'}% up (${passed}/${checks})`;\n  if (prevUp != null && up != null && prevUp !== up) line += `, was ${prevUp}%`;\n\n  const extras = [];\n  if (refused) extras.push(`${refused}× refused by Render`);\n  if (woke) extras.push(`woken ${woke}×`);\n  if (r.avg_page_s != null) {\n    let page = `page avg ${r.avg_page_s}s, slowest ${r.max_page_s}s`;\n    if (r.prev_avg_page_s != null) {\n      const diff = Number(r.avg_page_s) - Number(r.prev_avg_page_s);\n      if (Math.abs(diff) >= 1) page += ` (${diff > 0 ? '+' : ''}${diff.toFixed(1)}s vs last week)`;\n    }\n    extras.push(page);\n  }\n  if (extras.length) line += `\\n     ${extras.join(' · ')}`;\n  return line;\n});\n\nconst overall = pct(totalPassed, totalChecks);\nlet header = `📅 <b>Weekly demo summary</b>\\n<i>${range}</i>\\n\\nOverall: <b>${overall ?? '-'}%</b> (${totalPassed}/${totalChecks} checks passed)`;\nif (totalRefused) header += `\\n⛔ ${totalRefused} failed check${totalRefused > 1 ? 's were' : ' was'} Render refusing to wake a demo`;\n\nreturn [{ json: { text: `${header}\\n\\n${lines.join('\\n')}` } }];"
+        "jsCode": "// Weekly summary: last 7 days per demo, compared with the 7 days before.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = $input.all().map((i) => i.json).filter((r) => r.demo);\n\nconst end = $now; // in the workflow's time zone\nconst range = `${end.minus({ days: 6 }).toFormat('dd LLL')} to ${end.toFormat('dd LLL')}`;\n\nif (rows.length === 0) {\n  return [{ json: { text: `📅 <b>Weekly demo summary</b>\\n<i>${range}</i>\\n\\nNo demo checks were recorded in the last 7 days.` } }];\n}\n\nconst pct = (ok, n) => (n > 0 ? Math.round((100 * ok) / n) : null);\nlet totalChecks = 0, totalPassed = 0, totalRefused = 0;\n\nconst lines = rows.map((r) => {\n  const checks = Number(r.checks), passed = Number(r.passed), refused = Number(r.refused), woke = Number(r.woke);\n  totalChecks += checks; totalPassed += passed; totalRefused += refused;\n  const up = pct(passed, checks);\n  const prevUp = pct(Number(r.prev_passed), Number(r.prev_checks));\n\n  const icon = checks === 0 ? '⚪' : up === 100 ? '✅' : up >= 80 ? '🟡' : '❌';\n  let line = `${icon} <b>${esc(r.demo)}</b>: ${up ?? '-'}% up (${passed}/${checks})`;\n  if (prevUp != null && up != null && prevUp !== up) line += `, was ${prevUp}%`;\n\n  const extras = [];\n  if (refused) extras.push(`${refused}× refused by Render`);\n  if (woke) extras.push(`woken ${woke}×`);\n  if (r.avg_page_s != null) {\n    let page = `page avg ${r.avg_page_s}s, slowest ${r.max_page_s}s`;\n    if (r.prev_avg_page_s != null) {\n      const diff = Number(r.avg_page_s) - Number(r.prev_avg_page_s);\n      if (Math.abs(diff) >= 1) page += ` (${diff > 0 ? '+' : ''}${diff.toFixed(1)}s vs last week)`;\n    }\n    extras.push(page);\n  }\n  if (extras.length) line += `\\n     ${extras.join(' · ')}`;\n  return line;\n});\n\nconst overall = pct(totalPassed, totalChecks);\nlet header = `📅 <b>Weekly demo summary</b>\\n<i>${range}</i>\\n\\nOverall: <b>${overall ?? '-'}%</b> (${totalPassed}/${totalChecks} checks passed)`;\nif (totalRefused) header += `\\n⛔ ${totalRefused} failed check${totalRefused > 1 ? 's were' : ' was'} Render refusing to wake a demo`;\n\nreturn [{ json: { text: `${header}\\n\\n${lines.join('\\n')}` } }];"
       },
       "id": "2ec574c9-e0e6-4d9a-a5fd-1d0f1b3b1fa8",
       "name": "Build weekly summary",
@@ -274,7 +274,7 @@
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $json.text }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -307,7 +307,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -440,
+        -660,
         -300
       ]
     },
@@ -318,26 +318,26 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -440,
+        -660,
         -480
       ]
     },
     {
       "parameters": {
-        "jsCode": "// The one place to change settings for this workflow.\nreturn [{\n  json: {\n    // origin: the demo's Render address (woken directly); public: the address visitors use (through demo-proxy)\n    demos: [\n      { name: 'AutoServicePro', origin: 'https://autoservicepro-hrqe.onrender.com', public: 'autoservice-demo.naja.live' },\n      { name: 'FuelStationPro', origin: 'https://fuelstationpro-demo.onrender.com', public: 'fuelstation-demo.naja.live' },\n      { name: 'Ghalleh', origin: 'https://ghalleh.onrender.com', public: 'ghalleh-demo.naja.live' },\n      { name: 'MarginTracker', origin: 'https://margintracker-demo.onrender.com', public: 'margintracker-demo.naja.live' },\n      { name: 'StockPOS', origin: 'https://stockpos.onrender.com', public: 'stockpos-demo.naja.live' },\n    ],\n    wake_timeout_ms: 100000, // Render holds the wake request while the app boots (20 to 45 s seen)\n    retry_wait_ms: 30000, // one more look after this, if the first answer wasn't the app\n    asleep_if_slower_ms: 5000, // an awake demo answers /health in under a second\n\n    // Cloudflare D1 (the marketing Worker's database): records the run, so the Worker's own check stands by\n    cf_account: 'YOUR_CLOUDFLARE_ACCOUNT_ID',\n    d1_database: 'YOUR_D1_DATABASE_ID',\n  },\n}];\n"
+        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the check times and the times in messages.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID',\n\n    // origin: the demo's Render address (woken directly); public: the address visitors use (through demo-proxy)\n    demos: [\n      { name: 'AutoServicePro', origin: 'https://autoservicepro-hrqe.onrender.com', public: 'autoservice-demo.naja.live' },\n      { name: 'FuelStationPro', origin: 'https://fuelstationpro-demo.onrender.com', public: 'fuelstation-demo.naja.live' },\n      { name: 'Ghalleh', origin: 'https://ghalleh.onrender.com', public: 'ghalleh-demo.naja.live' },\n      { name: 'MarginTracker', origin: 'https://margintracker-demo.onrender.com', public: 'margintracker-demo.naja.live' },\n      { name: 'StockPOS', origin: 'https://stockpos.onrender.com', public: 'stockpos-demo.naja.live' },\n    ],\n    wake_timeout_ms: 100000, // Render holds the wake request while the app boots (20 to 45 s seen)\n    retry_wait_ms: 30000, // one more look after this, if the first answer wasn't the app\n    asleep_if_slower_ms: 5000, // an awake demo answers /health in under a second\n\n    // Slow page rule in the report: needs this many earlier good runs as a baseline\n    slow_min_baseline_runs: 3,\n    slow_factor: 2, // twice as slow as usual...\n    slow_min_extra_ms: 2000, // ...and at least 2 s slower\n    slow_absolute_ms: 10000, // any start page over 10 s is always slow\n\n    // Cloudflare D1, only with the standby Worker (turn on \"D1: record run\") : records the run, so the Worker's own check stands by\n    cf_account: 'YOUR_CLOUDFLARE_ACCOUNT_ID',\n    d1_database: 'YOUR_D1_DATABASE_ID',\n  },\n}];\n"
       },
       "id": "ba500ac9-bd4f-4824-87bf-cf58b98e0270",
-      "name": "Check settings",
+      "name": "Settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -220,
-        -300
+        -440,
+        80
       ]
     },
     {
       "parameters": {
-        "jsCode": "// The daily demo check, from n8n's own server. Render wakes a sleeping free service for a request from a normal\n// address (a visitor, this server) but refuses one from Cloudflare's shared addresses, so a check running in a\n// Cloudflare Worker was refused every morning. Per demo: one wake request to Render directly (Render holds it while\n// the app boots), one more look if needed, the start page timed, and the public address checked. Output: the same\n// payload the Worker sends to the webhook, so everything from \"Validate & flatten\" on is shared.\nconst s = $('Check settings').first().json;\nconst helpers = this.helpers;\nconst sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nconst errMsg = (e) => (e instanceof Error ? e.message : String(e));\n\nasync function get(url, timeout, accept) {\n  return helpers.httpRequest({\n    method: 'GET',\n    url,\n    headers: { Accept: accept },\n    timeout,\n    returnFullResponse: true,\n    ignoreHttpStatusErrors: true,\n    disableFollowRedirect: true,\n  });\n}\nconst header = (res, k) => String(res?.headers?.[k] ?? '');\n\n/** awake: the app answers plain text. refused: Render's wake limit or challenge. waking: anything else. */\nasync function health(origin) {\n  try {\n    const res = await get(`${origin}/health`, s.wake_timeout_ms, 'text/plain');\n    if (res.statusCode === 200 && header(res, 'content-type').startsWith('text/plain')) return { state: 'awake', status: 200 };\n    const refused = header(res, 'x-render-routing') === 'hibernate-rate-limited' || header(res, 'cf-mitigated') === 'challenge';\n    const detail = `health check answered ${res.statusCode}, x-render-routing: ${header(res, 'x-render-routing') || 'none'}, rndr-id: ${header(res, 'rndr-id') || 'none'}`;\n    return { state: refused ? 'refused' : 'waking', status: res.statusCode, detail };\n  } catch (e) {\n    return { state: 'waking', status: null, detail: `health check failed: ${errMsg(e)}` };\n  }\n}\n\n/** The start page, following at most 3 redirects (the apps send / to their login page). */\nasync function loadPage(origin) {\n  let url = `${origin}/`;\n  for (let hop = 1; ; hop++) {\n    const res = await get(url, 30000, 'text/html');\n    const to = header(res, 'location');\n    if (res.statusCode < 300 || res.statusCode >= 400 || !to || hop === 3) return res;\n    // Stay on the Render address: StockPOS redirects to its public address (APP_URL), where the demo-proxy would\n    // answer with its loading page (503) instead of the app.\n    const path = /^https?:\\/\\//.test(to) ? to.replace(/^https?:\\/\\/[^/]+/, '') || '/' : to;\n    url = path.startsWith('/') ? `${origin}${path}` : `${origin}/${path}`;\n  }\n}\n\nasync function checkDemo(d) {\n  const failed = (problem, status_code, extra = {}) => ({ name: d.name, ok: false, wake_ms: null, was_asleep: false, page_ms: null, status_code, problem, ...extra });\n  const t0 = Date.now();\n  let h = await health(d.origin);\n  if (h.state === 'waking') {\n    await sleep(s.retry_wait_ms);\n    h = await health(d.origin);\n  }\n  const wakeMs = Date.now() - t0;\n  const was_asleep = wakeMs > s.asleep_if_slower_ms;\n  const wake = { was_asleep, wake_ms: was_asleep ? wakeMs : null };\n  if (h.state === 'refused') return failed(`Render refused to wake it (rate limited) (${h.detail})`, h.status, wake);\n  if (h.state === 'waking') return failed(`did not wake up within ${Math.round(wakeMs / 1000)} s (${h.detail})`, h.status, wake);\n\n  const p0 = Date.now();\n  let page;\n  try {\n    page = await loadPage(d.origin);\n  } catch (e) {\n    return failed(`the start page failed: ${errMsg(e)}`, null, wake);\n  }\n  const page_ms = Date.now() - p0;\n  if (page.statusCode < 200 || page.statusCode >= 300) return failed(`the start page answered ${page.statusCode}`, page.statusCode, { ...wake, page_ms });\n\n  // The visitors' address goes through the demo-proxy Worker; robots.txt is answered by the proxy itself,\n  // so this checks it without touching the app or sending a \"visitor woke a demo\" alert.\n  try {\n    const pub = await get(`https://${d.public}/robots.txt`, 15000, 'text/plain');\n    if (pub.statusCode !== 200) return failed(`the public address ${d.public} answered ${pub.statusCode} (demo-proxy)`, pub.statusCode, { ...wake, page_ms });\n  } catch (e) {\n    return failed(`the public address ${d.public} failed: ${errMsg(e)} (demo-proxy)`, null, { ...wake, page_ms });\n  }\n  return { name: d.name, ok: true, ...wake, page_ms, status_code: page.statusCode, problem: null };\n}\n\nconst ranAt = new Date().toISOString();\nconst demos = await Promise.all(s.demos.map(checkDemo));\nconst down = demos.filter((d) => !d.ok).map((d) => d.name);\nreturn [{ json: { body: { ran_at: ranAt, source: 'n8n-demo-check', demos }, summary: JSON.stringify({ checked: demos.length, down }) } }];\n"
+        "jsCode": "// The daily demo check, from n8n's own server. Render wakes a sleeping free service for a request from a normal\n// address (a visitor, this server) but refuses one from Cloudflare's shared addresses, so a check running in a\n// Cloudflare Worker was refused every morning. Per demo: one wake request to Render directly (Render holds it while\n// the app boots), one more look if needed, the start page timed, and the public address checked. Output: the same\n// payload the Worker sends to the webhook, so everything from \"Validate & flatten\" on is shared.\nconst s = $('Settings').first().json;\nconst helpers = this.helpers;\nconst sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nconst errMsg = (e) => e?.message ?? String(e); // errors from the sandbox are not always instanceof Error\n\nasync function get(url, timeout, accept) {\n  return helpers.httpRequest({\n    method: 'GET',\n    url,\n    headers: { Accept: accept },\n    timeout,\n    returnFullResponse: true,\n    ignoreHttpStatusErrors: true,\n    disableFollowRedirect: true,\n  });\n}\nconst header = (res, k) => String(res?.headers?.[k] ?? '');\n\n/** awake: the app answers plain text. refused: Render's wake limit or challenge. waking: anything else. */\nasync function health(origin) {\n  try {\n    const res = await get(`${origin}/health`, s.wake_timeout_ms, 'text/plain');\n    if (res.statusCode === 200 && header(res, 'content-type').startsWith('text/plain')) return { state: 'awake', status: 200 };\n    const refused = header(res, 'x-render-routing') === 'hibernate-rate-limited' || header(res, 'cf-mitigated') === 'challenge';\n    const detail = `health check answered ${res.statusCode}, x-render-routing: ${header(res, 'x-render-routing') || 'none'}, rndr-id: ${header(res, 'rndr-id') || 'none'}`;\n    return { state: refused ? 'refused' : 'waking', status: res.statusCode, detail };\n  } catch (e) {\n    return { state: 'waking', status: null, detail: `health check failed: ${errMsg(e)}` };\n  }\n}\n\n/** The start page, following at most 3 redirects (the apps send / to their login page). */\nasync function loadPage(origin) {\n  let url = `${origin}/`;\n  for (let hop = 1; ; hop++) {\n    const res = await get(url, 30000, 'text/html');\n    const to = header(res, 'location');\n    if (res.statusCode < 300 || res.statusCode >= 400 || !to || hop === 3) return res;\n    // Stay on the Render address: StockPOS redirects to its public address (APP_URL), where the demo-proxy would\n    // answer with its loading page (503) instead of the app.\n    const path = /^https?:\\/\\//.test(to) ? to.replace(/^https?:\\/\\/[^/]+/, '') || '/' : to;\n    url = path.startsWith('/') ? `${origin}${path}` : `${origin}/${path}`;\n  }\n}\n\nasync function checkDemo(d) {\n  const failed = (problem, status_code, extra = {}) => ({ name: d.name, ok: false, wake_ms: null, was_asleep: false, page_ms: null, status_code, problem, ...extra });\n  const t0 = Date.now();\n  let h = await health(d.origin);\n  if (h.state === 'waking') {\n    await sleep(s.retry_wait_ms);\n    h = await health(d.origin);\n  }\n  const wakeMs = Date.now() - t0;\n  const was_asleep = wakeMs > s.asleep_if_slower_ms;\n  const wake = { was_asleep, wake_ms: was_asleep ? wakeMs : null };\n  if (h.state === 'refused') return failed(`Render refused to wake it (rate limited) (${h.detail})`, h.status, wake);\n  if (h.state === 'waking') return failed(`did not wake up within ${Math.round(wakeMs / 1000)} s (${h.detail})`, h.status, wake);\n\n  const p0 = Date.now();\n  let page;\n  try {\n    page = await loadPage(d.origin);\n  } catch (e) {\n    return failed(`the start page failed: ${errMsg(e)}`, null, wake);\n  }\n  const page_ms = Date.now() - p0;\n  if (page.statusCode < 200 || page.statusCode >= 300) return failed(`the start page answered ${page.statusCode}`, page.statusCode, { ...wake, page_ms });\n\n  // The visitors' address goes through the demo-proxy Worker; robots.txt is answered by the proxy itself,\n  // so this checks it without touching the app or sending a \"visitor woke a demo\" alert.\n  try {\n    const pub = await get(`https://${d.public}/robots.txt`, 15000, 'text/plain');\n    if (pub.statusCode !== 200) return failed(`the public address ${d.public} answered ${pub.statusCode} (demo-proxy)`, pub.statusCode, { ...wake, page_ms });\n  } catch (e) {\n    return failed(`the public address ${d.public} failed: ${errMsg(e)} (demo-proxy)`, null, { ...wake, page_ms });\n  }\n  return { name: d.name, ok: true, ...wake, page_ms, status_code: page.statusCode, problem: null };\n}\n\nconst ranAt = new Date().toISOString();\nconst demos = await Promise.all(s.demos.map(checkDemo));\nconst down = demos.filter((d) => !d.ok).map((d) => d.name);\nreturn [{ json: { body: { ran_at: ranAt, source: 'n8n-demo-check', demos }, summary: JSON.stringify({ checked: demos.length, down }) } }];\n"
       },
       "id": "84d60b33-00a5-4547-aceb-28f3a2a8154d",
       "name": "Check demos",
@@ -351,7 +351,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://api.cloudflare.com/client/v4/accounts/{{ $('Check settings').first().json.cf_account }}/d1/database/{{ $('Check settings').first().json.d1_database }}/query",
+        "url": "=https://api.cloudflare.com/client/v4/accounts/{{ $('Settings').first().json.cf_account }}/d1/database/{{ $('Settings').first().json.d1_database }}/query",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -368,6 +368,134 @@
       "position": [
         220,
         -460
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7b3e9f21-0000-4000-8000-000000000000",
+                    "leftValue": "={{ $('Worker results').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "Worker results"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7b3e9f21-0001-4000-8000-000000000000",
+                    "leftValue": "={{ $('Daily 07:50 demo check').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  },
+                  {
+                    "id": "7b3e9f21-0001-4000-8000-000000000001",
+                    "leftValue": "={{ $('Test demo check').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "Daily check"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7b3e9f21-0002-4000-8000-000000000000",
+                    "leftValue": "={{ $('Daily 08:30 missed-run check').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "Missed-run check"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7b3e9f21-0003-4000-8000-000000000000",
+                    "leftValue": "={{ $('Monday 08:45 weekly summary').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "Weekly summary"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7b3e9f21-4c6d-4a8e-9b1f-2d5c7b3e9f21",
+      "name": "Which trigger?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -220,
+        80
       ]
     }
   ],
@@ -376,7 +504,7 @@
       "main": [
         [
           {
-            "node": "Validate & flatten",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -453,7 +581,7 @@
       "main": [
         [
           {
-            "node": "Count today's results",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -475,7 +603,7 @@
       "main": [
         [
           {
-            "node": "Get weekly stats",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -508,7 +636,7 @@
       "main": [
         [
           {
-            "node": "Check settings",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -519,18 +647,7 @@
       "main": [
         [
           {
-            "node": "Check settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Check settings": {
-      "main": [
-        [
-          {
-            "node": "Check demos",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -547,6 +664,49 @@
           },
           {
             "node": "D1: record run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Which trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which trigger?": {
+      "main": [
+        [
+          {
+            "node": "Validate & flatten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check demos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count today's results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get weekly stats",
             "type": "main",
             "index": 0
           }

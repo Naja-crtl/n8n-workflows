@@ -2,15 +2,16 @@
 
 Telegram message when a visitor wakes a demo, when it opens, and an alert when it doesn't start. The demo-proxy Cloudflare Worker (in front of the demos on Render's free tier) sends the alert. Separate from [Demo Monitor](../demo-monitor/), which handles the daily check.
 
-**Version:** v1.3 (visitor's network and referring page on wake-up alerts)
+**Version:** v1.4 (settings in one node, times in the workflow's time zone)
 
 ## How it works
 
 1. **Demo-proxy alert** (Webhook): receives demo-proxy's POST, protected by a secret header (Header Auth).
-2. **Validate & format** (Code): checks the payload and builds the Telegram message. Bad payloads are rejected.
-3. **Acknowledge**: replies `202` right away.
-4. **Store alert** (Postgres): one row in `ops.demo_alerts`. A retried delivery is ignored. If saving fails, the alerts below still go out.
-5. **Telegram alert**: sent with sound, to the monitoring bot. The two problem alerts (`refused`, `slow`) start with "🚨" and contain "couldn't open the demo", so a phone automation (for example MacroDroid on Android) can turn them into a ringing alarm.
+2. **Settings** (Code): the one place for this workflow's settings (the Telegram chat ID).
+3. **Validate & format** (Code): checks the payload and builds the Telegram message. Bad payloads are rejected.
+4. **Acknowledge**: replies `202` right away.
+5. **Store alert** (Postgres): one row in `ops.demo_alerts`. A retried delivery is ignored. If saving fails, the alerts below still go out.
+6. **Telegram alert**: sent with sound, to the monitoring bot. The two problem alerts (`refused`, `slow`) start with "🚨" and contain "couldn't open the demo", so a phone automation (for example MacroDroid on Android) can turn them into a ringing alarm.
 
 demo-proxy only sends a message after a visitor's request, and nothing when the demo is already awake:
 
@@ -25,7 +26,7 @@ Example:
 
 ```
 🚨 StockPOS: a visitor couldn't open the demo
-09 Nov, 15:00 (Dubai)
+09 Nov, 15:00
 
 ⛔ Render refused to start it (free-tier wake-up limit). The app isn't broken, but visitors can't open it until Render allows it again.
 
@@ -47,10 +48,11 @@ No more alerts for this demo for 30 minutes.
 
 1. Run [`setup.sql`](setup.sql) in the Supabase **SQL Editor**. It creates `ops.demo_alerts`.
 2. Import `workflow.json` into n8n.
-3. Create the Header Auth credential, select the Postgres and Telegram credentials, and replace `YOUR_TELEGRAM_CHAT_ID`.
-4. Optional: select [Error Alerts](../error-alerts/) under **Settings > Error workflow**.
-5. Test with the `curl` example below, then **Publish**.
-6. In the demo-proxy Worker, add the variable `N8N_DEMO_ALERT_URL` = `https://<your-n8n-host>/webhook/demo-alerts`, and the secret `N8N_WEBHOOK_SECRET`.
+3. Create the Header Auth credential, and select the Postgres and Telegram credentials.
+4. In **Settings**, replace `YOUR_TELEGRAM_CHAT_ID` with your chat ID.
+5. Open the workflow's **Settings** (the **⋯** menu > Settings): set **Timezone** to yours (it sets the times in alerts), and **Error workflow** to [Error Alerts](../error-alerts/) so a failing step is reported instead of failing silently.
+6. Test with the `curl` example below (click **Execute workflow** first for the `webhook-test` URL), then **Publish**. Expect `202 {"received":true}`, a row in `ops.demo_alerts` and the alert on Telegram. Delete the test row afterwards: `delete from ops.demo_alerts where demo = 'StockPOS' and alert_at = '2026-11-09T11:00:00Z';`
+7. In the demo-proxy Worker, add the variable `N8N_DEMO_ALERT_URL` = `https://<your-n8n-host>/webhook/demo-alerts`, and the secret `N8N_WEBHOOK_SECRET`.
 
 ## Payload
 
@@ -82,5 +84,6 @@ order by last desc;
 
 ## Changelog
 
+- **v1.4**: a **Settings** node for the Telegram chat ID, alert times in the workflow's time zone (was fixed to Dubai), test steps in this README.
 - **v1.3**: wake-up alerts show the visitor's network and the page they came from, which helps tell real visitors from bots (a hosting company like Hetzner or Google is usually a bot). Needs the demo-proxy Worker version that sends `org` and `from`; older alerts still work without them.
 - **v1.2**: version first added to this repo.

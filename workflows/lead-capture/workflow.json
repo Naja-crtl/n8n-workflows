@@ -51,14 +51,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Clean, validate and score each form submission.\nconst escapeHtml = (s) => String(s ?? '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nreturn $input.all().map(({ json }) => {\n  const name = String(json['Name'] ?? '').trim().replace(/\\s+/g, ' ');\n  const email = String(json['Email'] ?? '').trim().toLowerCase();\n  const phone = String(json['Phone'] ?? '').trim() || null;\n  const company = String(json['Company'] ?? '').trim() || null;\n  const message = String(json['Message'] ?? '').trim();\n\n  const reasons = [];\n  if (name.length < 2) reasons.push('name too short');\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) reasons.push('invalid email');\n  if (message.length < 10) reasons.push('message too short');\n  const links = (message.match(/https?:\\/\\//gi) || []).length;\n  if (links > 2) reasons.push('too many links');\n\n  const valid = reasons.length === 0;\n\n  return {\n    json: {\n      name, email, phone, company, message,\n      source: 'n8n-form',\n      status: valid ? 'new' : 'spam',\n      valid,\n      reasons,\n      submittedAt: json.submittedAt ?? new Date().toISOString(),\n      safe: {\n        name: escapeHtml(name),\n        email: escapeHtml(email),\n        phone: escapeHtml(phone ?? '-'),\n        company: escapeHtml(company ?? '-'),\n        message: escapeHtml(message.length > 800 ? message.slice(0, 800) + '...' : message),\n      },\n    },\n  };\n});"
+        "jsCode": "// Clean, validate and score each form submission.\nconst escapeHtml = (s) => String(s ?? '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst s = $('Settings').first().json;\n\nreturn $('Contact form').all().map(({ json }) => {\n  const name = String(json['Name'] ?? '').trim().replace(/\\s+/g, ' ');\n  const email = String(json['Email'] ?? '').trim().toLowerCase();\n  const phone = String(json['Phone'] ?? '').trim() || null;\n  const company = String(json['Company'] ?? '').trim() || null;\n  const message = String(json['Message'] ?? '').trim();\n\n  const reasons = [];\n  if (name.length < s.min_name_length) reasons.push('name too short');\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) reasons.push('invalid email');\n  if (message.length < s.min_message_length) reasons.push('message too short');\n  const links = (message.match(/https?:\\/\\//gi) || []).length;\n  if (links > s.max_links) reasons.push('too many links');\n\n  const valid = reasons.length === 0;\n\n  return {\n    json: {\n      name, email, phone, company, message,\n      source: 'n8n-form',\n      status: valid ? 'new' : 'spam',\n      valid,\n      reasons,\n      submittedAt: json.submittedAt ?? new Date().toISOString(),\n      safe: {\n        name: escapeHtml(name),\n        email: escapeHtml(email),\n        phone: escapeHtml(phone ?? '-'),\n        company: escapeHtml(company ?? '-'),\n        message: escapeHtml(message.length > 800 ? message.slice(0, 800) + '...' : message),\n      },\n    },\n  };\n});"
       },
       "id": "3dcbc978-b9e1-4e38-8248-18dc9b26e551",
       "name": "Normalize & validate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        660,
         0
       ]
     },
@@ -75,7 +75,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        440,
+        880,
         0
       ]
     },
@@ -108,14 +108,14 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
+        1100,
         0
       ]
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=<b>New lead #{{ $json.id }}</b>\n\n<b>Name:</b> {{ $('Normalize & validate').item.json.safe.name }}\n<b>Email:</b> {{ $('Normalize & validate').item.json.safe.email }}\n<b>Phone:</b> {{ $('Normalize & validate').item.json.safe.phone }}\n<b>Company:</b> {{ $('Normalize & validate').item.json.safe.company }}\n\n<b>Message:</b>\n{{ $('Normalize & validate').item.json.safe.message }}\n\n<i>{{ $now.setZone('Asia/Dubai').toFormat('dd LLL yyyy, HH:mm') }} (Dubai)</i>",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
+        "text": "=<b>New lead #{{ $json.id }}</b>\n\n<b>Name:</b> {{ $('Normalize & validate').item.json.safe.name }}\n<b>Email:</b> {{ $('Normalize & validate').item.json.safe.email }}\n<b>Phone:</b> {{ $('Normalize & validate').item.json.safe.phone }}\n<b>Company:</b> {{ $('Normalize & validate').item.json.safe.company }}\n\n<b>Message:</b>\n{{ $('Normalize & validate').item.json.safe.message }}\n\n<i>{{ $now.toFormat('dd LLL yyyy, HH:mm') }}</i>",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
@@ -126,14 +126,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        880,
+        1320,
         -100
       ]
     },
     {
       "parameters": {
-        "content": "## Lead Capture\n1. Run `setup.sql` in Supabase once\n2. Select your **Postgres** credential in *Save lead*, *Get last 24h spam* and *Save website lead*\n3. Select your **Telegram** credential and set your chat ID in the three Telegram nodes\n4. *Website lead*: **Header Auth** credential (name `X-Webhook-Secret`), same secret as the signup Worker's `N8N_WEBHOOK_SECRET`\n5. Publish, then share the form's production URL and give the webhook URL to the signup Worker",
-        "height": 300,
+        "content": "## Lead Capture\n1. Run `setup.sql` in Supabase once\n2. Set everything in the **Settings** node (Telegram chat ID, spam rules), and the time zone in the workflow settings\n3. Select your **Postgres** credential in *Save lead*, *Get last 24h spam* and *Save website lead*, and your **Telegram** credential in the three Telegram nodes\n4. *Website lead*: **Header Auth** credential (name `X-Webhook-Secret`), the same secret as the sender's\n5. Workflow settings: **Error workflow** = Error Alerts\n6. *Start intake* is off: turn it on only with the Intake Agent\n7. Publish, then share the form's URL and give the webhook URL to the sender",
+        "height": 360,
         "width": 420
       },
       "id": "da5f4fc3-73ae-4e8b-84b1-e3da69628145",
@@ -152,7 +152,7 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        880,
+        1320,
         100
       ]
     },
@@ -186,7 +186,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        220,
+        660,
         320
       ]
     },
@@ -199,13 +199,13 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        880,
         320
       ]
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $json.text }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -218,7 +218,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        660,
+        1100,
         320
       ]
     },
@@ -227,8 +227,15 @@
         "httpMethod": "POST",
         "path": "website-leads",
         "authentication": "headerAuth",
-        "responseMode": "responseNode",
-        "options": {}
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": {
+            "values": {
+              "responseCode": 202
+            }
+          },
+          "responseData": "{\"received\":true}"
+        }
       },
       "id": "7288913b-5db1-4215-b951-a4be0ebc115e",
       "name": "Website lead",
@@ -242,31 +249,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Leads from the website (signup Worker): demo signups and quote requests. Brevo already has them and keeps sending\n// the emails; this keeps every lead in crm.leads too, so the reports see all leads in one place.\nconst b = $json.body ?? {};\nconst clean = (v, max) => String(v ?? '').trim().replace(/\\s+/g, ' ').slice(0, max);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst kind = b.kind === 'quote' || b.kind === 'demo' ? b.kind : null;\nconst email = clean(b.email, 200).toLowerCase();\nconst name = clean(b.name, 100);\nif (!kind || !name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) {\n  throw new Error(`Invalid website lead (kind: ${String(b.kind).slice(0, 20)}, name: ${!!name}, email: ${!!email})`);\n}\nconst from = clean(b.utm_source, 50).toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'direct';\nconst phone = clean(b.phone, 40) || null;\nconst company = clean(b.company, 100) || null;\nconst demo = clean(b.demo, 60) || 'not specified';\nconst business = clean(b.business, 100) || 'not specified';\nconst message = kind === 'quote'\n  ? String(b.message ?? '').trim().slice(0, 4000) || '(no answers)'\n  : `Demo signup: ${demo}${b.returning ? ' (already confirmed, demo email sent again)' : ' (confirmation email sent)'}`;\n\n// For Telegram, drop the answer lines the header already shows (the full text is still saved).\nconst answers = message\n  .split('\\n')\n  .filter((l) => !/^(Name|Email|Company|Phone|Business|Came from):/.test(l))\n  .join('\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\n// \"#ID\" is replaced with the new row's id in the Telegram node.\nconst text = kind === 'quote'\n  ? `💼 <b>New quote request #ID</b>\\n\\n<b>Name:</b> ${esc(name)}\\n<b>Email:</b> ${esc(email)}\\n<b>Phone:</b> ${esc(phone ?? '-')}\\n<b>Company:</b> ${esc(company ?? '-')}\\n<b>Business:</b> ${esc(business)}\\n<b>Came from:</b> ${esc(from)}\\n\\n${esc(answers.length > 900 ? answers.slice(0, 900) + '...' : answers)}\\n\\n<i>They were told you'd reply within 1 to 2 working days.</i>`\n  : `🎟 <b>Demo signup #ID</b>: ${esc(name)}${company ? ` (${esc(company)})` : ''} wants <b>${esc(demo)}</b> · from ${esc(from)}${b.returning ? ' · returning' : ''}`;\n\nreturn [{\n  json: {\n    name, email, phone, company, message,\n    // quote requests need a reply; demo signups are answered by Brevo's demo emails\n    status: kind === 'quote' ? 'new' : 'contacted',\n    source: `${kind === 'quote' ? 'quote' : 'demo-signup'}:${from}`,\n    silent: kind !== 'quote',\n    text,\n  },\n}];\n"
+        "jsCode": "// Leads from the website (signup Worker): demo signups and quote requests. Brevo already has them and keeps sending\n// the emails; this keeps every lead in crm.leads too, so the reports see all leads in one place.\nconst b = $('Website lead').first().json.body ?? {};\nconst s = $('Settings').first().json;\nconst clean = (v, max) => String(v ?? '').trim().replace(/\\s+/g, ' ').slice(0, max);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst kind = b.kind === 'quote' || b.kind === 'demo' ? b.kind : null;\nconst email = clean(b.email, 200).toLowerCase();\nconst name = clean(b.name, 100);\nif (!kind || !name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) {\n  throw new Error(`Invalid website lead (kind: ${String(b.kind).slice(0, 20)}, name: ${!!name}, email: ${!!email})`);\n}\nconst from = clean(b.utm_source, 50).toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'direct';\nconst phone = clean(b.phone, 40) || null;\nconst company = clean(b.company, 100) || null;\nconst demo = clean(b.demo, 60) || 'not specified';\nconst business = clean(b.business, 100) || 'not specified';\nconst message = kind === 'quote'\n  ? String(b.message ?? '').trim().slice(0, 4000) || '(no answers)'\n  : `Demo signup: ${demo}${b.returning ? ' (already confirmed, demo email sent again)' : ' (confirmation email sent)'}`;\n\n// For Telegram, drop the answer lines the header already shows (the full text is still saved).\nconst answers = message\n  .split('\\n')\n  .filter((l) => !/^(Name|Email|Company|Phone|Business|Came from):/.test(l))\n  .join('\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\n// \"#ID\" is replaced with the new row's id in the Telegram node.\nconst text = kind === 'quote'\n  ? `💼 <b>New quote request #ID</b>\\n\\n<b>Name:</b> ${esc(name)}\\n<b>Email:</b> ${esc(email)}\\n<b>Phone:</b> ${esc(phone ?? '-')}\\n<b>Company:</b> ${esc(company ?? '-')}\\n<b>Business:</b> ${esc(business)}\\n<b>Came from:</b> ${esc(from)}\\n\\n${esc(answers.length > 900 ? answers.slice(0, 900) + '...' : answers)}\\n\\n<i>${esc(s.quote_reply_note)}</i>`\n  : `🎟 <b>Demo signup #ID</b>: ${esc(name)}${company ? ` (${esc(company)})` : ''} wants <b>${esc(demo)}</b> · from ${esc(from)}${b.returning ? ' · returning' : ''}`;\n\nreturn [{\n  json: {\n    name, email, phone, company, message,\n    // quote requests need a reply; demo signups are answered by Brevo's demo emails\n    status: kind === 'quote' ? 'new' : 'contacted',\n    source: `${kind === 'quote' ? 'quote' : 'demo-signup'}:${from}`,\n    silent: kind !== 'quote',\n    text,\n  },\n}];\n"
       },
       "id": "422bc9cb-a7d7-41d9-9774-f872f213b01f",
       "name": "Validate website lead",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
-        640
-      ]
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { \"received\": true } }}",
-        "options": {
-          "responseCode": 202
-        }
-      },
-      "id": "b2e69d2c-7f65-4c6e-8d94-e78d2ea479e8",
-      "name": "Acknowledge",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        440,
+        660,
         640
       ]
     },
@@ -283,13 +273,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        660,
+        1100,
         640
       ]
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $('Validate website lead').item.json.text.replace('#ID', '#' + $json.id) }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -302,7 +292,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        880,
+        1320,
         640
       ]
     },
@@ -342,10 +332,116 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1100,
+        1540,
         400
       ],
-      "notes": "Starts the Intake Agent for this lead (no waiting): a draft intake with the contact details lands in Slack."
+      "notes": "Starts the Intake Agent for this lead (no waiting): a draft intake with the contact details lands in Slack.",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the 9:00 digest and the times in alerts.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID',\n\n    // Contact form spam rules: a submission that breaks one is saved as spam and goes in the morning digest\n    min_name_length: 2,\n    min_message_length: 10,\n    max_links: 2,\n\n    // Shown under each quote request from the website, as a reminder of what the visitor was promised\n    quote_reply_note: \"They were told you'd reply within 1 to 2 working days.\",\n  },\n}];\n"
+      },
+      "id": "5e771a95-0c1e-4c55-9d3e-1d2a5e771a95",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a1b2c3d4-0000-4000-8000-000000000000",
+                    "leftValue": "={{ $('Contact form').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Contact form"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b2c3d4e5-0000-4000-8000-000000000000",
+                    "leftValue": "={{ $('Every day at 9:00').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Every day at 9:00"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c3d4e5f6-0000-4000-8000-000000000000",
+                    "leftValue": "={{ $('Website lead').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Website lead"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0c7e2b1a-7a52-4f0e-9a4e-3f1d0c7e2b1a",
+      "name": "Which trigger?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        320
+      ]
     }
   ],
   "connections": {
@@ -353,7 +449,7 @@
       "main": [
         [
           {
-            "node": "Normalize & validate",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -409,7 +505,7 @@
       "main": [
         [
           {
-            "node": "Get last 24h spam",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -442,7 +538,7 @@
       "main": [
         [
           {
-            "node": "Validate website lead",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -450,17 +546,6 @@
       ]
     },
     "Validate website lead": {
-      "main": [
-        [
-          {
-            "node": "Acknowledge",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Acknowledge": {
       "main": [
         [
           {
@@ -481,6 +566,42 @@
           },
           {
             "node": "Start intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Which trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which trigger?": {
+      "main": [
+        [
+          {
+            "node": "Normalize & validate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get last 24h spam",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate website lead",
             "type": "main",
             "index": 0
           }

@@ -14,20 +14,20 @@
     },
     {
       "parameters": {
-        "jsCode": "// Turn n8n's error data into a short Telegram alert.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst e = $json;\n\n// Two shapes: a failed execution, or a trigger that failed before any execution started.\nconst workflow = e.workflow?.name ?? 'Unknown workflow';\nconst exec = e.execution ?? {};\nconst trigger = e.trigger ?? {};\n\nconst node = exec.lastNodeExecuted ?? trigger.error?.node?.name ?? 'unknown step';\nconst raw = exec.error?.message ?? trigger.error?.message ?? 'No error message';\nconst message = raw.length > 600 ? raw.slice(0, 600) + '...' : raw;\nconst mode = exec.mode ?? trigger.mode ?? '';\nconst when = $now.setZone('Asia/Dubai').toFormat('dd LLL, HH:mm');\n\nlet text = `🛠 <b>Workflow failed: ${esc(workflow)}</b>\\n<i>${when} (Dubai)${mode ? ' · ' + esc(mode) : ''}</i>\\n\\n`;\ntext += `<b>Step:</b> ${esc(node)}\\n<b>Error:</b> ${esc(message)}`;\nif (exec.url) text += `\\n\\n<a href=\"${esc(exec.url)}\">Open the execution</a>`;\n\nreturn [{ json: { text } }];"
+        "jsCode": "// Turn n8n's error data into a short Telegram alert.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst e = $('On workflow error').first().json;\n\n// Two shapes: a failed execution, or a trigger that failed before any execution started.\nconst workflow = e.workflow?.name ?? 'Unknown workflow';\nconst exec = e.execution ?? {};\nconst trigger = e.trigger ?? {};\n\nconst node = exec.lastNodeExecuted ?? trigger.error?.node?.name ?? 'unknown step';\nconst raw = exec.error?.message ?? trigger.error?.message ?? 'No error message';\nconst message = raw.length > 600 ? raw.slice(0, 600) + '...' : raw;\nconst mode = exec.mode ?? trigger.mode ?? '';\nconst when = $now.toFormat('dd LLL, HH:mm'); // the workflow's time zone\n\nlet text = `🛠 <b>Workflow failed: ${esc(workflow)}</b>\\n<i>${when}${mode ? ' · ' + esc(mode) : ''}</i>\\n\\n`;\ntext += `<b>Step:</b> ${esc(node)}\\n<b>Error:</b> ${esc(message)}`;\nif (exec.url) text += `\\n\\n<a href=\"${esc(exec.url)}\">Open the execution</a>`;\n\nreturn [{ json: { text } }];"
       },
       "id": "84621ff9-3254-4120-9976-5fb2dd25b0aa",
       "name": "Format alert",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        440,
         0
       ]
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $json.text }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -40,14 +40,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        440,
+        660,
         0
       ]
     },
     {
       "parameters": {
-        "content": "## Error Alerts\n1. Select the **monitoring bot** credential and set your chat ID\n2. Save (no need to publish: error workflows run automatically)\n3. In each workflow: **Settings > Error workflow > Error Alerts**",
-        "height": 200,
+        "content": "## Error Alerts\n1. Select the **monitoring bot** credential\n2. **Settings**: your chat ID. Time zone: workflow settings\n3. **Publish** it: n8n 2.x runs only the published version of an error workflow\n4. In each workflow: **Settings > Error workflow > Error Alerts**",
+        "height": 220,
         "width": 360
       },
       "id": "47028330-bd1c-49a5-aaab-338401d6a678",
@@ -58,6 +58,19 @@
         -40,
         -260
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the times in alerts.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID',\n  },\n}];\n"
+      },
+      "id": "8d1f4e27-6b3a-4c9e-a5d2-7f0b8d1f4e27",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
     }
   ],
   "connections": {
@@ -65,7 +78,7 @@
       "main": [
         [
           {
-            "node": "Format alert",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -77,6 +90,17 @@
         [
           {
             "node": "Telegram error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
             "type": "main",
             "index": 0
           }

@@ -21,14 +21,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Validate demo-proxy's alert and build the Telegram message.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst b = $json.body ?? {};\nconst errors = [];\nconst at = new Date(b.at);\nif (!b.at || isNaN(at)) errors.push('at missing or not a valid ISO date');\nconst demo = String(b.demo ?? '').trim();\nif (!/^[\\w .-]{1,60}$/.test(demo)) errors.push('demo missing or invalid');\nif (!['waking', 'opened', 'refused', 'slow'].includes(b.reason)) errors.push('reason must be waking, opened, refused or slow');\nconst host = b.host == null ? null : String(b.host).slice(0, 120);\nconst details = b.details && typeof b.details === 'object' ? JSON.stringify(b.details) : null;\nif (details && details.length > 4096) errors.push('details over 4 KB');\nif (errors.length) throw new Error('Invalid payload: ' + errors.join('; '));\n\nconst when = $now.constructor.fromJSDate(at).setZone('Asia/Dubai').toFormat('dd LLL, HH:mm');\nconst d = b.details ?? {};\nconst ids = [d.status && `status ${d.status}`, d.rndr_id && `rndr-id ${d.rndr_id}`, d.cf_ray && `cf-ray ${d.cf_ray}`, d.error].filter(Boolean).join(' · ');\nconst head = `<i>${when} (Dubai)</i>`;\nlet text;\nif (b.reason === 'waking') {\n  // A visitor opened a sleeping demo: good news, so no 🚨 (the phone alarm only rings on failures).\n  text = `👀 <b>${esc(demo)}: a visitor is opening the demo</b>\\n${head}\\n\\nIt was asleep and is starting now${d.country ? ` (visitor in ${esc(d.country)})` : ''}. A follow-up says when it opens.${d.org ? `\\nNetwork: ${esc(d.org)}` : ''}${d.from ? `\\nCame from: ${esc(d.from)}` : ''}\\n\\n${esc(host ?? '')}`;\n} else if (b.reason === 'opened') {\n  text = `✅ <b>${esc(demo)}: opened for the visitor</b>\\n${head}\\n\\nStarted in ${Number(d.wake_s) || '?'} seconds.\\n\\n${esc(host ?? '')}`;\n} else {\n  const what = b.reason === 'refused'\n    ? '⛔ Render refused to start it (free-tier wake-up limit). The app isn\\'t broken, but visitors can\\'t open it until Render allows it again.'\n    : '🐢 It did not start within 60 seconds of the visitor\\'s request. Check the service logs in the Render dashboard.';\n  text = `🚨 <b>${esc(demo)}: a visitor couldn't open the demo</b>\\n${head}\\n\\n${what}\\n\\n${esc(host ?? '')}${ids ? `\\n<code>${esc(ids)}</code>` : ''}\\n\\nNo more alerts like this for this demo for 30 minutes.`;\n}\n\nreturn [{ json: { alert_at: at.toISOString(), demo, host, reason: b.reason, details, source: String(b.source ?? 'demo-proxy').slice(0, 60), text } }];"
+        "jsCode": "// Validate demo-proxy's alert and build the Telegram message.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst b = $('Demo-proxy alert').first().json.body ?? {};\nconst errors = [];\nconst at = new Date(b.at);\nif (!b.at || isNaN(at)) errors.push('at missing or not a valid ISO date');\nconst demo = String(b.demo ?? '').trim();\nif (!/^[\\w .-]{1,60}$/.test(demo)) errors.push('demo missing or invalid');\nif (!['waking', 'opened', 'refused', 'slow'].includes(b.reason)) errors.push('reason must be waking, opened, refused or slow');\nconst host = b.host == null ? null : String(b.host).slice(0, 120);\nconst details = b.details && typeof b.details === 'object' ? JSON.stringify(b.details) : null;\nif (details && details.length > 4096) errors.push('details over 4 KB');\nif (errors.length) throw new Error('Invalid payload: ' + errors.join('; '));\n\nconst when = $now.constructor.fromJSDate(at).setZone($now.zone).toFormat('dd LLL, HH:mm');\nconst d = b.details ?? {};\nconst ids = [d.status && `status ${d.status}`, d.rndr_id && `rndr-id ${d.rndr_id}`, d.cf_ray && `cf-ray ${d.cf_ray}`, d.error].filter(Boolean).join(' · ');\nconst head = `<i>${when}</i>`;\nlet text;\nif (b.reason === 'waking') {\n  // A visitor opened a sleeping demo: good news, so no 🚨 (the phone alarm only rings on failures).\n  text = `👀 <b>${esc(demo)}: a visitor is opening the demo</b>\\n${head}\\n\\nIt was asleep and is starting now${d.country ? ` (visitor in ${esc(d.country)})` : ''}. A follow-up says when it opens.${d.org ? `\\nNetwork: ${esc(d.org)}` : ''}${d.from ? `\\nCame from: ${esc(d.from)}` : ''}\\n\\n${esc(host ?? '')}`;\n} else if (b.reason === 'opened') {\n  text = `✅ <b>${esc(demo)}: opened for the visitor</b>\\n${head}\\n\\nStarted in ${Number(d.wake_s) || '?'} seconds.\\n\\n${esc(host ?? '')}`;\n} else {\n  const what = b.reason === 'refused'\n    ? '⛔ Render refused to start it (free-tier wake-up limit). The app isn\\'t broken, but visitors can\\'t open it until Render allows it again.'\n    : '🐢 It did not start within 60 seconds of the visitor\\'s request. Check the service logs in the Render dashboard.';\n  text = `🚨 <b>${esc(demo)}: a visitor couldn't open the demo</b>\\n${head}\\n\\n${what}\\n\\n${esc(host ?? '')}${ids ? `\\n<code>${esc(ids)}</code>` : ''}\\n\\nNo more alerts like this for this demo for 30 minutes.`;\n}\n\nreturn [{ json: { alert_at: at.toISOString(), demo, host, reason: b.reason, details, source: String(b.source ?? 'demo-proxy').slice(0, 60), text } }];"
       },
       "id": "17ab4dc5-b68e-4115-84ed-e1a0a55242d5",
       "name": "Validate & format",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        440,
         0
       ]
     },
@@ -45,7 +45,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        440,
+        660,
         0
       ]
     },
@@ -62,7 +62,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        660,
+        880,
         0
       ],
       "alwaysOutputData": true,
@@ -70,7 +70,7 @@
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
         "text": "={{ $('Validate & format').item.json.text }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -83,14 +83,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        880,
+        1100,
         0
       ]
     },
     {
       "parameters": {
-        "content": "## Demo Alerts\n1. Run setup.sql in Supabase\n2. Header Auth credential on the webhook (X-Webhook-Secret)\n3. Postgres + monitoring bot Telegram credentials, set your chat ID\n4. Publish, then give demo-proxy the URL and secret",
-        "height": 220,
+        "content": "## Demo Alerts\n1. Run setup.sql in Supabase\n2. Header Auth credential on the webhook (X-Webhook-Secret)\n3. Postgres + monitoring bot Telegram credentials\n4. **Settings**: your chat ID. Time zone: workflow settings\n5. Workflow settings > Error workflow: **Error Alerts**\n6. Publish, then give demo-proxy the URL and secret",
+        "height": 260,
         "width": 380
       },
       "id": "1317f2e6-faaa-4bda-bc83-b86d69bba44c",
@@ -101,6 +101,19 @@
         -40,
         -280
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the times in alerts.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID',\n  },\n}];\n"
+      },
+      "id": "3f8a2c61-9d4e-4b7a-8c2f-1e6d3f8a2c61",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
     }
   ],
   "connections": {
@@ -108,7 +121,7 @@
       "main": [
         [
           {
-            "node": "Validate & format",
+            "node": "Settings",
             "type": "main",
             "index": 0
           }
@@ -142,6 +155,17 @@
         [
           {
             "node": "Telegram alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate & format",
             "type": "main",
             "index": 0
           }

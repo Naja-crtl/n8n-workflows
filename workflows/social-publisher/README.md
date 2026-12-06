@@ -6,7 +6,7 @@ It is the n8n version of the Cloudflare Worker that runs NB-Systems' own social 
 
 ## How it works
 
-The workflow has five parts, each with a note on the canvas.
+The workflow has five parts, each with a note on the canvas. The three schedules first go through **Settings** (the one place for this install's settings: the sender address) and **Which schedule?**, which sends the run down the right branch. Everything per client is saved by the **Add a client** form, so a new client never means editing the workflow.
 
 1. **Add a client** (Form): the operator enters the client's name, Facebook Page id, timezone, report email and Meta token. The token is checked with Meta first and swapped for the Page token, which publishing needs. Only then is the client saved, and the token is stored encrypted in Supabase Vault. The Instagram account is found automatically from the Page. Then the client's last 90 days of Facebook and Instagram posts are imported from Meta (up to 100 per platform), so their history shows right away. Submitting the form again updates the client and skips posts already imported.
 2. **Schedule a post** (Form): client, post id, image or reel URL, caption, hashtags, link, platforms and time. It checks the same rules Meta applies (JPEG for Instagram, MP4 for reels, 30 hashtags at most, a timezone on the time), so an accepted post will publish.
@@ -37,10 +37,11 @@ Each client's Meta Page token is not an n8n credential. It lives in Supabase Vau
 
 1. Run [`setup.sql`](setup.sql) in the Supabase **SQL Editor**. It creates the `marketing` schema and the `marketing.set_meta_token` function.
 2. Import `workflow.json` into n8n.
-3. Create the credentials above, select them in the matching nodes, and replace `YOUR_FROM_EMAIL` in the three email nodes.
-4. Optional: select [Error Alerts](../error-alerts/) under **Settings > Error workflow**.
-5. **Publish**, open the **Add a client** form URL and add the first client.
-6. Schedule a test post a few minutes ahead with the **New post** form and watch it go out.
+3. Create the credentials above and select them in the matching nodes.
+4. In **Settings**, replace `YOUR_FROM_EMAIL` with your sender address (it must be allowed by your SMTP provider).
+5. Open the workflow's **Settings** (the **⋯** menu > Settings): set **Timezone** to yours (it sets the schedule times, and is the time zone a client gets when the form leaves it empty), and **Error workflow** to [Error Alerts](../error-alerts/) so a failing step is reported instead of failing silently.
+6. **Publish**, open the **Add a client** form URL and add the first client.
+7. Schedule a test post a few minutes ahead with the **New post** form and watch it go out.
 
 ### Getting a client's Page token
 
@@ -50,8 +51,10 @@ The client adds your Meta Business as a partner on their Page and Instagram acco
 
 | Setting | Where | Default |
 |---|---|---|
+| Sender address | Settings node | `Marketing Reports <YOUR_FROM_EMAIL>` |
+| Time zone | Workflow settings | Asia/Dubai |
 | Publish check | Every 15 minutes node | Every 15 minutes |
-| Preview and results refresh | Daily 18:00 node | 18:00 (workflow timezone, Asia/Dubai) |
+| Preview and results refresh | Daily 18:00 node | 18:00 |
 | Weekly report | Monday 09:00 node | Monday 09:00 |
 | Graph API version | URL of each Meta HTTP node | `v26.0` |
 | Retries before giving up | Describe failure node | 3 |
@@ -59,7 +62,7 @@ The client adds your Meta Business as a partner on their Page and Instagram acco
 | Posts refreshed per day | Posts to refresh query | 50 |
 | History imported for a new client | History rows node | Last 90 days, up to 100 posts per platform |
 
-Times in emails use each client's own timezone.
+Times in emails use each client's own timezone. A client added without one gets the workflow's time zone.
 
 ## Notes
 

@@ -113,6 +113,7 @@ flowchart LR
 - **Parameterized SQL**: no user input is ever pasted into a query.
 - **Nothing fails silently**: a missed-run check catches a sender that stopped reporting, and Error Alerts covers every other failure.
 - **No secrets in the repo**: workflows reference n8n credentials by name only.
+- **Settings in one place**: each workflow keeps its chat ID, addresses and thresholds in one **Settings** node, and takes its time zone from the workflow settings, so it can be installed for another business without hunting through nodes.
 
 ## Use it for your business
 
@@ -131,7 +132,8 @@ You can import any workflow here and adapt it yourself, or contact me to have it
 2. In n8n: **Workflows > Create workflow**, then the **⋯** menu > **Import from File**.
 3. Run the workflow's `setup.sql` in Supabase, if it has one.
 4. Create the credentials listed in that workflow's README and select them in the matching nodes.
-5. Test the workflow, then publish it.
+5. Fill in the **Settings** node, and in the workflow's settings (the **⋯** menu > Settings) set the **Timezone** and **Error workflow** = Error Alerts.
+6. Publish it, then run the tests in its README.
 
 ## Repository layout
 
@@ -155,7 +157,7 @@ Planned improvements. Done items are ticked, then moved into the sections above.
 
 **Repository**
 
-- [ ] One settings node per workflow (timezone, Telegram chat ID, thresholds) instead of values written into each node
+- [ ] One Settings node in Daily Analyst, Intake Agent and NB Assistant too (done in Lead Capture, Demo Monitor, Demo Alerts, Error Alerts and Social Publisher)
 - [ ] Screenshots of each workflow canvas and example Telegram messages
 - [ ] Contact link to [nb-systems.naja.live](https://nb-systems.naja.live)
 
