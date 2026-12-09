@@ -50,6 +50,14 @@ const week = [
 ];
 const digest = (await run(src.DIGEST_TEXT, { nodes: { ...S, 'Digest news': week } }))[0].json;
 assert.match(digest.text, /10\/10<\/b> · dotnet: .*IIS flaw.*7\/10<\/b> · windows · for clients/s);
+// A long week: whole lines only, no tag left open, under Telegram's 4096 visible characters.
+const many = Array.from({ length: 12 }, (_, i) => ({ json: { id: 100 + i, score: 6, title: 'A long headline about Windows updates & more '.repeat(4), source: 's',
+  url: 'https://news.google.com/rss/articles/' + 'x'.repeat(400), area: 'windows', why: 'Why it matters for us. '.repeat(12), for_clients: false } }));
+const long = (await run(src.DIGEST_TEXT, { nodes: { ...S, 'Digest news': many } }))[0].json.text;
+const visible = (t) => t.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt);/g, '&').length;
+assert.ok(visible(long) <= 4000, 'digest too long: ' + visible(long));
+assert.equal((long.match(/<a /g) ?? []).length, (long.match(/<\/a>/g) ?? []).length);
+assert.match(long, /\.\.\.and \d+ more\n\n💡 Post ideas below/);
 const ideas = await run(src.POST_IDEAS, { nodes: { ...S, 'Digest news': week, 'Digest past topics': [{ json: { topic: settings.json.evergreen[0] } }] } });
 assert.deepEqual(ideas.map((i) => i.json.callback), ['w:7', 'w:e']);
 assert.match(ideas[0].json.text, /Windows &lt;update&gt;.*Hold the update/s);

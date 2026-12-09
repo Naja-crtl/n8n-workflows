@@ -238,9 +238,27 @@ return (Array.isArray(rows) ? rows : [])
   } }));
 `;
 
+// Telegram allows 4096 characters of visible text (tags and link addresses do not count). Cutting the HTML anywhere
+// can leave a tag open, which Telegram refuses, so whole lines are added while they fit.
+const FIT = `
+const fit = (head, lines, tail = '') => {
+  const visible = (t) => t.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt);/g, '&').length;
+  const kept = [];
+  for (const l of lines) {
+    const more = lines.length - kept.length - 1;
+    const next = head + [...kept, l].join('\\n\\n') + (more ? '\\n\\n...and ' + more + ' more' : '') + tail;
+    if (visible(next) > 4000) break;
+    kept.push(l);
+  }
+  const left = lines.length - kept.length;
+  return head + kept.join('\\n\\n') + (left ? '\\n\\n...and ' + left + ' more' : '') + tail;
+};
+`;
+
 export const ALERT_TEXT = `
 // Instant alert only for high scores. Nothing to say: no message.
 const s = $('Settings').first().json;
+${FIT}
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const byId = new Map($('Unscored items').all().map((i) => [Number(i.json.id), i.json]));
 const hot = $('Parse scores').all().map((i) => i.json).filter((r) => r.score >= s.alert_score).sort((a, b) => b.score - a.score);
@@ -249,7 +267,7 @@ const lines = hot.slice(0, 8).map((r) => {
   const n = byId.get(r.id) ?? {};
   return '<b>' + r.score + '/10</b> · ' + esc(r.area) + '\\n<a href="' + esc(n.url) + '">' + esc(n.title) + '</a>\\n' + esc(r.why);
 });
-return [{ json: { text: ('🔔 <b>News that needs action</b>\\n\\n' + lines.join('\\n\\n')).slice(0, 4000) } }];
+return [{ json: { text: fit('🔔 <b>News that needs action</b>\\n\\n', lines) } }];
 `;
 
 export const PICK_TOPIC = `
@@ -433,13 +451,14 @@ return [{ json: { text, draft_id: Number($json.id) } }];
 
 export const DIGEST_TEXT = `
 // Monday digest: the week's news that affects our software or clients. Post ideas follow as separate messages with a button.
+${FIT}
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const news = $('Digest news').all().map((i) => i.json).filter((r) => r.id);
 const lines = news.slice(0, 12).map((r) =>
   '<b>' + r.score + '/10</b> · ' + esc(r.area) + (r.for_clients ? ' · for clients' : '') + ': <a href="' + esc(r.url) + '">' + esc(r.title) + '</a>\\n   ' + esc(r.why));
-const text = '📰 <b>Weekly news</b>\\n\\n' + (lines.length ? lines.join('\\n\\n') : 'No news this week that affects our software or clients.') +
-  '\\n\\n💡 Post ideas below: tap ✍️ under one to get a draft. If you pick none, one is chosen on Wednesday evening.';
-return [{ json: { text: text.slice(0, 4000) } }];
+const tail = '\\n\\n💡 Post ideas below: tap ✍️ under one to get a draft. If you pick none, one is chosen on Wednesday evening.';
+const text = lines.length ? fit('📰 <b>Weekly news</b>\\n\\n', lines, tail) : '📰 <b>Weekly news</b>\\n\\nNo news this week that affects our software or clients.' + tail;
+return [{ json: { text } }];
 `;
 
 export const POST_IDEAS = `
@@ -586,10 +605,10 @@ ${POST_LIB}
 const s = $('Settings').first().json;
 const d = $('Draft for chat').first().json;
 const r = $('Chat result').first().json;
-const text = esc(r.reply) + '\\n<i>' + esc(r.model) + '</i>' + (r.changed
+const text = esc(String(r.reply).slice(0, 3500)) + '\\n<i>' + esc(r.model) + '</i>' + (r.changed
   ? '\\n\\n✏️ <b>Draft updated</b>' + (r.checks ? ' · ' + r.checks + ' fact(s) marked [CHECK]' : '') + '\\n' + previews(s, d.branch, d.name)
   : '');
-return [{ json: { text: text.slice(0, 4000), draft_id: r.draft_id } }];
+return [{ json: { text, draft_id: r.draft_id } }];
 `;
 
 export const NO_DRAFT_TEXT = `
