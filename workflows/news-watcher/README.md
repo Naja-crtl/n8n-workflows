@@ -1,8 +1,10 @@
-# News Watcher: news that affects our software or our clients, and a weekly website post
+# News Watcher: news that affects our software or our clients, and a weekly website post written with you in Telegram
 
-Every morning it reads tech feeds (.NET, Windows release health, Microsoft security news, n8n releases and news, AI agents, automation) and Lebanese official news (taxes and VAT, BDL circulars, electronic payments, the minimum wage). Gemini scores each item 0 to 10 for how much it affects what NB-Systems runs (.NET apps on IIS on client PCs, Laravel, self-hosted n8n, AI features, Render and Cloudflare) or its clients. Anything at 8+ (a critical patch, a breaking change, an official change clients must apply) goes to Telegram right away. Every Monday it sends the week's digest and drafts one post for the website's `/news/` section as a pull request: about a news item business owners should know about if there is one, otherwise an evergreen topic. Nothing is published until you merge it.
+Every morning it reads tech feeds (.NET, Windows release health, Microsoft security news, n8n releases and news, AI agents, automation) and Lebanese official news (taxes and VAT, BDL circulars, electronic payments, the minimum wage). Gemini scores each item 0 to 10 for how much it affects what NB-Systems runs (.NET apps on IIS on client PCs, Laravel, self-hosted n8n, AI features, Render and Cloudflare) or its clients. Anything at 8+ goes to Telegram right away.
 
-Edit `build.mjs`, then run `node build.mjs` to write `workflow.json`. `node test.mjs` runs the Code nodes with fake inputs (`--live` also reads the real feeds).
+Every Monday the news bot sends the week's digest and a few post ideas, each with a **✍️ Write this post** button. Tap one and it writes the post in English and Arabic, opens it as a pull request on the website repo, and sends you a preview. Reply to the draft to ask about it or change it, as often as you like. **✅ Publish** merges it (live on the website about a minute later) and posts it on your LinkedIn profile, **❌ Skip** closes it. If you pick nothing by Wednesday 20:00, it picks one itself and sends you the draft.
+
+Edit `build.mjs`, then run `node build.mjs` to write `workflow.json`. `node test.mjs` compiles every Code node and runs them with fake inputs (`--live` also reads the real feeds).
 
 ## How it works
 
@@ -12,68 +14,73 @@ Every trigger goes through **Settings** (feeds, areas, scores, evergreen topics,
 
 1. **Fetch news** (Code): reads each feed in Settings (RSS or Atom, or a Google News search) from the last 2 days, at most 15 items per feed. A failing feed is skipped; if all fail, the run stops and Error Alerts reports it.
 2. **Save new items** (Postgres): one row per link in `news.items`. A link already stored is ignored.
-3. **Unscored items**: everything from the last 3 days without a score (up to 150), so a run where Gemini failed is caught up the next day.
-4. **Scoring prompt**, **Gemini: score**, **Parse scores**, **Save scores**: one Gemini call scores all items against the `areas` in Settings, with what it affects and what to do, and whether business owners should hear about it (`for_clients`).
+3. **Unscored items**: everything from the last 3 days without a score (up to 150), so a run where the model failed is caught up the next day.
+4. **Scoring prompt**, **Gemini: score** (if Gemini still fails after 3 tries, for example "high demand", **Fallback: score (OpenRouter)** takes over with the free models in Settings), **Parse scores**, **Save scores**: one call scores all items against the `areas` in Settings, with what it affects and what to do, and whether business owners should hear about it (`for_clients`).
 5. **Alert text** and **Telegram alert**: only when something scored `alert_score` (8) or more, with sound. Quiet days send nothing.
 
-**Monday digest and post** (08:00)
+**Monday digest** (08:00)
 
-1. **Week's news**: the last 7 days scored `digest_min_score` (5) or more.
-2. **Pick topic**: the best news item scored `post_min_score` (7) or more, marked `for_clients`, that has no post yet, otherwise the next evergreen topic from Settings that hasn't been written. Each topic is used once (`news.drafts`).
-3. **Post prompt**, **Gemini: write post**, **Post file**: a 350 to 600 word post in Markdown, in the site's voice, and its Arabic translation. Facts Gemini can't be sure of are marked `[CHECK: ...]`. Em dashes are removed.
-4. **Get main branch**, **Create branch**, **Add post file**, **Add Arabic file**, **Open pull request** (GitHub API): branch `news/<date>-<slug>` with `src/content/news/<date>-<slug>.md` and `src/content/news/ar/<date>-<slug>.md`. The pull request has a review checklist and a LinkedIn version of the post.
-5. **Record draft**, then **Telegram digest** (silent): the week's news and a link to the pull request.
+1. **Digest news**: the last 7 days scored `digest_min_score` (5) or more, without a post yet.
+2. **Telegram digest** (silent), then **Post ideas** and **Telegram post idea**: one message per idea (up to `post_ideas` news items marked for clients, plus the next unused evergreen topic), each with a ✍️ button.
 
-To publish: open the pull request, check the `[CHECK]` notes, read the Arabic version, edit if needed, merge. Cloudflare Pages rebuilds the site. To skip a week, close the pull request. Its topic counts as used.
+**Wednesday auto pick** (20:00): if no draft was made this week, **Pick topic** takes the best unused news item for clients scored `post_min_score` (7) or more, otherwise the next evergreen topic, and writes the draft as below.
 
-Example digest:
+**Telegram** (the news bot: your button taps and messages)
+
+1. **Telegram (news bot)** trigger, restricted to your user ID; **Read Telegram** checks it again against `telegram_owner_id` and ignores anyone else. A button is acknowledged right away (**Answer button**).
+2. **✍️ Write this post** (`w:<item id>`, or `w:e` for the evergreen topic): **Chosen item**, **Pick topic**, then **Post prompt**, **Gemini: write post** (or its OpenRouter fallback), **Post file**: a 350 to 600 word post in the site's voice and its Arabic version. Facts the model can't be sure of are marked `[CHECK: ...]`. Em dashes are removed. Then **Get main branch**, **Create branch**, **Add post file**, **Add Arabic file**, **Open pull request** (GitHub API: branch `news-<date>-<4 letters>`), **Record draft** (`news.drafts`, with both files) and **Telegram draft**: the title, tags, source, the `[CHECK]` count, preview links for both languages (Cloudflare Pages builds every branch) and the ✅ / ❌ buttons.
+3. **A message** (a reply to a draft, or any text: it goes to the draft you replied to, else the latest open one): **Draft for chat**, **Chat prompt** (both files, the news item, the conversation so far and your message), **Gemini: chat** (or its fallback), **Chat result**. The model answers, and if you asked for a change it rewrites both languages: **Update post file**, **Update Arabic file** on the same branch, so the pull request and the preview update. **Save chat** keeps the conversation in `news.drafts.messages`; **Chat reply** answers with new preview links and the buttons.
+4. **✅ Publish** (`p:<draft id>`): **Draft**, **Check draft** (open drafts only), **Merge pull request** (squash), **Mark published**, then **LinkedIn post**, **LinkedIn image**, **Queue LinkedIn post**: the LinkedIn text goes to the marketing Worker with the fixed `linkedin_image`, LinkedIn only. The Worker posts it on its next 15-minute run (at least 5 minutes later, so within about 20 minutes) and adds the link to the post as the first comment ("Read the full post: ..."). The reply has the live links and says whether LinkedIn accepted it; if not, it includes the text to post by hand.
+5. **❌ Skip** (`s:<draft id>`): **Close pull request**, **Mark skipped** (the topic is free again).
+
+Example draft message:
 
 ```
-📰 Weekly news
+✍️ New post draft: Windows update makes some PCs restart
+Affects: all · Source: bleepingcomputer.com · 1 fact(s) marked [CHECK]
 
-10/10 · dotnet: Critical IIS and ASP.NET flaw lets attackers run code with one request
-   Install the patch on every client PC running Ghalleh or AutoServicePro.
+👀 Preview (ready about a minute after each change): English | العربية
 
-7/10 · windows · for clients: Windows 11 update makes some PCs restart repeatedly
-   Hold the update on shop PCs until Microsoft's fix is out.
-
-6/10 · n8n: n8n 2.47 changes how credentials are shared
-   Check the workflows before upgrading the VM.
-
-✍️ This week's post: Keeping your shop PC safe after this week's Windows update
-1 fact(s) marked [CHECK] to verify. Review it, then merge to publish.
+💬 Reply to this message to ask about the post or to change it.
+[✅ Publish] [❌ Skip]
 ```
 
 ## Credentials needed
 
 | n8n credential type | Used by node | Notes |
 |---|---|---|
-| Postgres | the 7 Postgres nodes | Same Supabase connection as the other workflows |
-| Header Auth | Gemini: score, Gemini: write post | Name `x-goog-api-key`, value: a Gemini API key |
-| Header Auth | the 5 GitHub nodes | Name `Authorization`, value `Bearer <token>`. Fine-grained token for the website repo only: Contents and Pull requests, read and write |
-| Telegram | Telegram alert, Telegram digest | The monitoring bot |
+| Postgres | the Postgres nodes | Same Supabase connection as the other workflows |
+| Telegram API | Telegram (news bot), Answer button, and every Telegram send node | The news bot. Use its own bot: the trigger takes over the bot's webhook |
+| Header Auth | Gemini: score, Gemini: write post, Gemini: chat | Name `x-goog-api-key`, value: a Gemini API key |
+| Header Auth | the three Fallback (OpenRouter) nodes | Name `Authorization`, value `Bearer ` + an OpenRouter key (the same credential as the Intake Agent's fallback) |
+| Header Auth | Queue LinkedIn post | Name `Authorization`, value `Bearer ` + the marketing Worker's `ADMIN_TOKEN` (the one in `Marketing/nb-marketing-worker/.env.local`) |
+| Header Auth | the GitHub nodes (Get main branch, Create branch, Add post file, Add Arabic file, Open pull request, Merge pull request, Close pull request, Update post file, Update Arabic file) | Name `Authorization`, value `Bearer <token>`. Fine-grained token for the website repo only: Contents and Pull requests, read and write |
 
 ## Setup
 
-1. Run `setup.sql` in the Supabase SQL Editor.
+1. Run `setup.sql` in the Supabase SQL Editor (safe to run again: it adds what an older install is missing).
 2. Import `workflow.json` (see the root README).
-3. **Settings**: Telegram chat ID; check the feeds, areas, scores and evergreen topics.
-4. Select the credentials above in each node.
-5. Workflow settings > Error workflow: **Error Alerts**. Time zone: the workflow settings.
-6. Run **Test news check**. To test the Monday part, open **Monday 08:00 digest and post** and run it from there: it opens a real pull request (close it if you don't want the post).
-7. Publish.
+3. **Settings**: `telegram_chat_id` (where the bot writes), `telegram_owner_id` (your Telegram user ID: in a private chat with the bot, the same number); check the feeds, areas, scores and evergreen topics.
+4. **Telegram (news bot)** trigger: Additional Fields > **Restrict to User IDs**: your user ID.
+5. Select the credentials above in each node.
+6. Workflow settings: **Timezone** (Asia/Dubai), **Error workflow**: Error Alerts.
+7. Cloudflare Pages > the site's project > Settings > Builds > Branch control: preview deployments for **all non-production branches** (the default), so every draft has a preview.
+8. Run **Test news check**. Then **Publish**: the Telegram trigger only listens on a published workflow. To try the post flow, open **Monday 08:00 digest** and run it from there, then tap ✍️ under an idea.
 
 ## Configuration
 
 | Setting | Where | Default |
 |---|---|---|
 | Daily check | Daily 07:00 news check | 07:00, workflow time zone |
-| Digest and post | Monday 08:00 digest and post | Monday 08:00 |
-| Feeds, areas, scores, topics, repo, model | Settings | see the node |
+| Digest and post ideas | Monday 08:00 digest | Monday 08:00 |
+| Auto pick | Wednesday 20:00 auto pick | Wednesday 20:00, only if no draft this week |
+| Feeds, areas, scores, ideas, topics, repo, model | Settings | see the node |
 
 ## Notes
 
-- Gemini sees the headline (and the first lines for RSS feeds like .NET and n8n releases), not the full article, so check the source before acting on an alert, and news posts always need a human check. Arabic headlines are scored too. Posts come in English and Arabic (`/news/` and `/ar/news/`).
+- The model sees the headline (and the first lines for RSS feeds like .NET and n8n releases), not the full article, in the draft and in the chat. It says so when asked for details. Check the source before acting on an alert or publishing.
+- LinkedIn needs the profile connected in the marketing dashboard (Settings, Connect LinkedIn). If the token has expired, the Worker emails you and the post waits there for a retry.
+- Nothing is published without your ✅ (or a merge on GitHub). Every change is a commit on the pull request, so it can be reviewed or undone.
 - To follow something new (Laravel, Render, Cloudflare...), add a feed in Settings and its area in `areas`.
-- The website's `/news/` section stays out of the footer and the sitemap until it has 3 posts (`src/news.ts` in the site).
+- `gemini_model` is a fixed model on purpose: in December 2026 the `gemini-flash-latest` alias pointed to a model that answered 503 most of the time on the free tier.
 - `news.items` grows by about 70 rows a day. Nothing deletes old rows yet. Add a cleanup if the table ever gets big.
