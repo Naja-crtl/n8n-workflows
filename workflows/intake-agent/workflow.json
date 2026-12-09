@@ -7,7 +7,7 @@
         "height": 360,
         "width": 520
       },
-      "id": "3577bdc9-3841-497d-b9ef-18732c40d187",
+      "id": "45b21d2f-5e36-4f83-a24f-8f88dd949817",
       "name": "Setup note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -24,7 +24,7 @@
         "responseMode": "onReceived",
         "options": {}
       },
-      "id": "8018d7e3-c894-4567-a1af-4bf90220aee6",
+      "id": "8f8e29c4-7108-4953-8245-9c1e7dd2d6ef",
       "name": "GHL call note",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -45,7 +45,7 @@
           ]
         }
       },
-      "id": "715b358f-6907-4508-861e-b75008008720",
+      "id": "61ec94eb-4a75-4cd7-bfab-46c7e0f5a6e8",
       "name": "New lead (from Lead Capture)",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -62,7 +62,7 @@
           "queryReplacement": "={{ [ $json.lead_id ] }}"
         }
       },
-      "id": "732a3a3d-a958-4193-8a57-5af422c82dc9",
+      "id": "0fdc7b98-8ea8-4cf1-a6b8-fd4206921daf",
       "name": "Load lead",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -75,7 +75,7 @@
       "parameters": {
         "jsCode": "const j = $input.first().json;\nconst scrub = (t) => String(t ?? '')\n  .split('\\n').filter((l) => !/^\\s*(name|email|e-mail|phone|mobile|whatsapp)\\s*:/i.test(l)).join('\\n') // website quote answers\n  .replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, '[email]')\n  .replace(/\\+?\\d[\\d\\s().-]{6,}\\d/g, '[phone]');\n\nif (j.message !== undefined && j.id) {\n  // A lead from crm.leads\n  const text = [`Source: ${j.source}`, `Company: ${j.company || 'not given'}`, 'Message:', scrub(j.message)].join('\\n');\n  if (scrub(j.message).trim().length < 10) throw new Error(`Lead #${j.id} has no usable message`);\n  return [{ json: {\n    transcript: text.slice(0, 60000),\n    lead_id: j.id,\n    contact_id: '',\n    contact: { name: j.name, email: j.email, phone: j.phone, company: j.company, source: j.source },\n  } }];\n}\n\n// Call notes or a transcript sent to the webhook (GoHighLevel-style body, or test.sh)\nconst b = j.body ?? {};\nconst d = { ...b, ...(b.customData ?? {}) };\nconst transcript = String(d.transcript ?? d.note ?? '').trim();\nif (transcript.length < 200) {\n  throw new Error(`No transcript in the webhook (${transcript.length} characters). Send it as \"transcript\".`);\n}\nreturn [{ json: {\n  transcript: scrub(transcript).slice(0, 60000),\n  lead_id: d.lead_id ? Number(d.lead_id) : null,\n  contact_id: String(d.contact_id ?? d.contactId ?? ''),\n  contact: null,\n} }];\n"
       },
-      "id": "0eef043b-b20a-45bb-9b7c-7789a5172f3f",
+      "id": "20375c9d-39d6-4e5f-8f1c-e941dd44ca66",
       "name": "Read transcript",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -91,7 +91,7 @@
           "timeout": 10000
         }
       },
-      "id": "17449701-83a7-47b2-819d-c6f2ca756d07",
+      "id": "2786c218-048b-4e21-b249-5c3b47bc4614",
       "name": "Get schema",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -103,7 +103,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -113,7 +113,7 @@
           "timeout": 60000
         }
       },
-      "id": "21027b18-e1c0-4a9c-9033-ab5f3f01c3c0",
+      "id": "4d785e19-ae17-4ac7-9f3a-0487032f6795",
       "name": "Extract intake (Gemini)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -139,7 +139,7 @@
           "timeout": 120000
         }
       },
-      "id": "c97741e1-e093-4d4b-ab74-3b43848bcd87",
+      "id": "70e9a927-ae1b-42b4-aa5e-924496677609",
       "name": "Fallback: OpenRouter (free)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -153,9 +153,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gemini puts the JSON in candidates, OpenRouter (the fallback) in choices. No text means the model blocked or\n// cut the answer. The service checks the shape again in Render document, so a malformed intake stops there.\nconst r = $input.first().json;\nconst gemini = Boolean(r.candidates);\nconst raw = gemini\n  ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n  : r.choices?.[0]?.message?.content ?? '';\nconst text = String(raw).replace(/^\\s*```(json)?|```\\s*$/g, '').trim();\nif (!text) throw new Error(`${gemini ? 'Gemini' : 'Fallback model'} returned no intake: ${r.candidates?.[0]?.finishReason ?? r.choices?.[0]?.finish_reason ?? r.promptFeedback?.blockReason ?? r.error?.message ?? 'empty answer'}`);\nreturn [{ json: {\n  intake: JSON.parse(text),\n  contact_id: $('Read transcript').first().json.contact_id,\n  model: gemini ? 'gemini-flash-latest' : r.model ?? 'unknown',\n  tokens: r.usageMetadata?.totalTokenCount ?? r.usage?.total_tokens ?? null,\n} }];\n"
+        "jsCode": "// Gemini puts the JSON in candidates, OpenRouter (the fallback) in choices. No text means the model blocked or\n// cut the answer. The service checks the shape again in Render document, so a malformed intake stops there.\nconst r = $input.first().json;\nconst gemini = Boolean(r.candidates);\nconst raw = gemini\n  ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n  : r.choices?.[0]?.message?.content ?? '';\nconst text = String(raw).replace(/^\\s*```(json)?|```\\s*$/g, '').trim();\nif (!text) throw new Error(`${gemini ? 'Gemini' : 'Fallback model'} returned no intake: ${r.candidates?.[0]?.finishReason ?? r.choices?.[0]?.finish_reason ?? r.promptFeedback?.blockReason ?? r.error?.message ?? 'empty answer'}`);\nreturn [{ json: {\n  intake: JSON.parse(text),\n  contact_id: $('Read transcript').first().json.contact_id,\n  model: gemini ? 'gemini-3.6-flash' : r.model ?? 'unknown',\n  tokens: r.usageMetadata?.totalTokenCount ?? r.usage?.total_tokens ?? null,\n} }];\n"
       },
-      "id": "a7302824-47e8-41e2-80a8-bb5f8a38af24",
+      "id": "b8cee47c-7cf3-418e-8b8f-89a81268cdcd",
       "name": "Parse intake",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -182,7 +182,7 @@
           "timeout": 10000
         }
       },
-      "id": "2269c3e8-32c3-4add-a5c3-17d06512f6fd",
+      "id": "32af7b55-85bd-4582-9b7b-356929b78699",
       "name": "Render document",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -199,7 +199,7 @@
           "queryReplacement": "={{ [ $('Parse intake').first().json.intake.client, $('Parse intake').first().json.contact_id, $('Read transcript').first().json.lead_id, JSON.stringify($('Parse intake').first().json.intake), $json.data, $('Parse intake').first().json.model, $('Parse intake').first().json.tokens ] }}"
         }
       },
-      "id": "216877f8-108a-43b0-a03f-141bcb703689",
+      "id": "2c576b02-d574-49a5-af82-09fa17982540",
       "name": "Save draft",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -212,7 +212,7 @@
       "parameters": {
         "jsCode": "const CHANNEL = 'YOUR_CHANNEL_ID'; // Slack: channel details > About > Channel ID\nconst i = $('Parse intake').first().json.intake;\nconst id = String($json.id);\nconst cut = (s, n = 2900) => (s.length > n ? s.slice(0, n - 1) + '…' : s); // Slack's limit per text block is 3000\n// Slack mrkdwn reads <...> as links and mentions, so LLM text like \"<client account>/admin\" would vanish.\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst c = $('Read transcript').first().json.contact; // from crm.leads, never from the AI\nconst lead = $('Read transcript').first().json.lead_id;\n\nconst blocks = [\n  { type: 'header', text: { type: 'plain_text', text: cut(`Intake: ${i.client}`, 150) } },\n  { type: 'section', text: { type: 'mrkdwn', text: cut(esc(i.summary)) } },\n  { type: 'section', text: { type: 'mrkdwn', text: cut('*Access to request*\\n' + i.systems.map((s) => `• *${esc(s.name)}*: ${esc(s.access_needed.join(', ') || 'not said yet')}`).join('\\n')) } },\n];\nif (c) {\n  const line = [c.name, c.email, c.phone].filter(Boolean).map(esc).join(' · ');\n  blocks.splice(1, 0, { type: 'section', text: { type: 'mrkdwn', text: cut(`*Lead #${lead}* (${esc(c.source)}): ${line || 'no contact details'}`) } });\n}\nif (i.open_questions?.length) {\n  blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: cut('Open questions: ' + esc(i.open_questions.join(' · '))) }] });\n}\nblocks.push({\n  type: 'actions',\n  elements: [\n    { type: 'button', action_id: 'approve', style: 'primary', text: { type: 'plain_text', text: 'Approve' }, value: id },\n    { type: 'button', action_id: 'reject', style: 'danger', text: { type: 'plain_text', text: 'Reject' }, value: id },\n  ],\n});\nreturn [{ json: { channel: CHANNEL, text: `Intake for ${i.client} is waiting for approval`, blocks } }];\n"
       },
-      "id": "24fed9ce-34d8-49fb-adc5-df1b39a80b75",
+      "id": "a5981fb9-14ef-4a55-b4c0-d7c6f0632855",
       "name": "Build approval message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -234,7 +234,7 @@
           "timeout": 15000
         }
       },
-      "id": "290c9b3c-dcea-40db-8d17-f7e8f174cf6d",
+      "id": "b6d2c620-654d-419b-85d5-eacbd1bcb4de",
       "name": "Ask for approval (Slack)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -247,7 +247,7 @@
       "parameters": {
         "jsCode": "if (!$json.ok) throw new Error(`Slack: ${$json.error}`);\nreturn $input.all();\n"
       },
-      "id": "889ecb3e-f3e0-4da9-9955-7c8050b09619",
+      "id": "53d73b19-6fb8-4e89-b0eb-db976962d4b3",
       "name": "Check Slack",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -265,7 +265,7 @@
           "rawBody": true
         }
       },
-      "id": "c96854e5-d6e2-4f74-a059-a9ecd0a3f722",
+      "id": "9a29eb9b-ebef-4d46-adef-9e0c9730c52b",
       "name": "Slack button",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -278,7 +278,7 @@
       "parameters": {
         "jsCode": "// Slack signs each request: HMAC-SHA256 of \"v0:<timestamp>:<raw body>\" with the app's signing secret.\n// Anyone can call this URL, so nothing runs until the signature and timestamp check out.\nconst crypto = require('crypto');\nconst headers = $input.first().json.headers;\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst ts = Number(headers['x-slack-request-timestamp']);\nif (!ts || Math.abs(Date.now() / 1000 - ts) > 300) throw new Error('Slack request is too old or has no timestamp');\nconst expected = 'v0=' + crypto.createHmac('sha256', $env.SLACK_SIGNING_SECRET).update(`v0:${ts}:${raw}`).digest('hex');\nconst got = String(headers['x-slack-signature'] ?? '');\nif (got.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) {\n  throw new Error('Slack signature does not match');\n}\n\n// Slack sends one form field, payload=<JSON>. Parsed by hand: n8n's Code sandbox has no URLSearchParams.\nconst field = raw.split('&').find((part) => part.startsWith('payload='));\nif (!field) throw new Error('Slack request has no payload');\nconst p = JSON.parse(decodeURIComponent(field.slice('payload='.length).replace(/\\+/g, ' ')));\nconst action = p.actions?.[0]?.action_id;\nif (action !== 'approve' && action !== 'reject') throw new Error(`Unknown Slack action: ${action}`);\nreturn [{ json: {\n  status: action === 'approve' ? 'approved' : 'rejected',\n  id: Number(p.actions[0].value),\n  user: p.user?.username ?? p.user?.name ?? p.user?.id,\n  channel: p.container?.channel_id ?? p.channel?.id,\n  ts: p.container?.message_ts,\n  response_url: p.response_url,\n} }];\n"
       },
-      "id": "2fdcaa31-8b80-4096-af22-b1ffe6a1fbcf",
+      "id": "9b88ea4d-ad9c-4310-85a4-e5f3167c90f2",
       "name": "Verify Slack request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -295,7 +295,7 @@
           "queryReplacement": "={{ [ $json.status, $json.user, $json.id ] }}"
         }
       },
-      "id": "75c6fa15-7335-43f8-b536-05c9f68ae950",
+      "id": "acbb6a51-80e1-4bcc-b749-fdfa1867b8d3",
       "name": "Record decision",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -308,7 +308,7 @@
       "parameters": {
         "jsCode": "return $input.all().filter((item) => item.json.id);\n"
       },
-      "id": "37761682-6562-4084-8523-4e200eef32a5",
+      "id": "e78988f8-e815-407f-a599-290de1279eca",
       "name": "Still pending?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -328,7 +328,7 @@
           },
           "conditions": [
             {
-              "id": "1bb99bca-8c63-4906-b196-ad107c281555",
+              "id": "c61fe52f-a6d2-4ecd-a9dd-9ba0f16af4e3",
               "leftValue": "={{ $json.status }}",
               "rightValue": "approved",
               "operator": {
@@ -341,7 +341,7 @@
         },
         "options": {}
       },
-      "id": "8f36c03a-6ca3-43f4-a4a6-75a9d05d4b5f",
+      "id": "452471cc-7397-44c7-8f58-f6390ebe782e",
       "name": "Approved?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -354,7 +354,7 @@
       "parameters": {
         "jsCode": "const r = $input.first().json;\nconst slug = r.client.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';\n// The lead's contact details go into the file here, from crm.leads (the AI never saw them).\nconst c = r.contact;\nconst contact = c\n  ? ['## Contact', '', `- Lead #${r.lead_id} (${c.source})`, ...[['Name', c.name], ['Email', c.email], ['Phone', c.phone]].filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`), '', ''].join('\\n')\n  : '';\nconst [title, ...rest] = r.document.split('\\n');\nconst document = [title, '', contact + rest.join('\\n').replace(/^\\n+/, '')].join('\\n');\nreturn [{ json: {\n  filename: `${slug}-intake.md`,\n  title: `${r.client}: architecture and access`,\n  length: Buffer.byteLength(document, 'utf8'),\n  document,\n} }];\n"
       },
-      "id": "27db6fa9-cdaa-4582-9156-4bd7a737b16e",
+      "id": "93e47af2-c871-482a-9522-780ee098cf92",
       "name": "Prepare file",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -387,7 +387,7 @@
           "timeout": 15000
         }
       },
-      "id": "3d3a66c2-6863-4cfb-8d2b-509aa88207f5",
+      "id": "2b4d2b82-da14-4e23-84c3-038edba04f90",
       "name": "Get upload URL (Slack)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -400,7 +400,7 @@
       "parameters": {
         "jsCode": "if (!$json.ok) throw new Error(`Slack: ${$json.error}`);\nreturn $input.all();\n"
       },
-      "id": "1aeb927d-6f2f-46d2-8b3a-04d97c089ff2",
+      "id": "d747c3ab-52a3-404a-8b8d-504f481b511a",
       "name": "Check upload URL",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -426,7 +426,7 @@
           "timeout": 30000
         }
       },
-      "id": "33fe8e72-b84b-45a6-8500-15dde1cdbf46",
+      "id": "edc6fdb1-2487-4aa5-9434-5ca1aaf2d851",
       "name": "Upload file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -463,7 +463,7 @@
           "timeout": 15000
         }
       },
-      "id": "5b2a4320-bffb-4c5f-adb0-3f18bc436203",
+      "id": "5e9a5ed0-46c6-4e6e-ad2c-cfa3e7fe3146",
       "name": "Share in thread (Slack)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -476,7 +476,7 @@
       "parameters": {
         "jsCode": "if (!$json.ok) throw new Error(`Slack: ${$json.error}`);\nreturn $input.all();\n"
       },
-      "id": "270950bb-5092-4faa-bfd9-e2138d983298",
+      "id": "3f22475d-144e-400b-a72e-34260f4f1fb5",
       "name": "Check share",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -496,7 +496,7 @@
           "timeout": 15000
         }
       },
-      "id": "01da5a9b-335c-48f4-817b-097632b6b12f",
+      "id": "3746ca87-9045-47a0-a0f1-5c010263014a",
       "name": "Update message",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -516,7 +516,7 @@
           ]
         }
       },
-      "id": "a387fd06-5919-4f48-b4d9-ba8a67a9d724",
+      "id": "113ca7a0-98cf-4884-b40b-4fd5a1dc9ccf",
       "name": "Daily at 03:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -531,7 +531,7 @@
         "query": "DELETE FROM intake.intakes\nWHERE status = 'rejected' AND decided_at < now() - interval '30 days';",
         "options": {}
       },
-      "id": "0038f91c-bb17-4076-b168-7baf5069ad21",
+      "id": "0a833d87-2d6b-4e98-aa9d-b9f475fe3c38",
       "name": "Delete old rejected",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,

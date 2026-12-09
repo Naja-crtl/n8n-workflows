@@ -7,7 +7,7 @@
         "height": 400,
         "width": 560
       },
-      "id": "83894b20-dafc-43e8-a1f8-8de5e5058cfb",
+      "id": "2d43d972-6cdd-4132-8147-088f80365196",
       "name": "Setup note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -26,7 +26,7 @@
           ]
         }
       },
-      "id": "fa27a760-452c-4b06-ab11-e314fecce084",
+      "id": "b529b86c-a098-49a3-b150-8d05387bd519",
       "name": "Daily 07:00 news check",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -37,7 +37,7 @@
     },
     {
       "parameters": {},
-      "id": "b6176693-24df-4889-a3e1-9c6bfdcf3428",
+      "id": "f7fd0722-ed05-4cb7-95d0-8bc1903fcc32",
       "name": "Test news check",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -60,7 +60,7 @@
           ]
         }
       },
-      "id": "bbb3ce91-e229-47e7-bffd-dc3680cc9663",
+      "id": "561f8e3e-fa16-40a3-bc58-7fceb496d694",
       "name": "Monday 08:00 digest",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -83,7 +83,7 @@
           ]
         }
       },
-      "id": "3446ac08-b3fa-4250-a700-11efd2b6906c",
+      "id": "8b208745-98ab-4065-9a48-6d5904589961",
       "name": "Wednesday 20:00 auto pick",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -102,7 +102,7 @@
           "userIds": "YOUR_TELEGRAM_USER_ID"
         }
       },
-      "id": "b658a0bf-2b2a-4027-a93c-44432ab58487",
+      "id": "2fe913a3-9aee-45c3-95b7-9816a97f01c0",
       "name": "Telegram (news bot)",
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.5,
@@ -113,9 +113,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the schedule times and the dates in posts.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID', // where the news bot writes (your private chat with it, or a group)\n    // Only this Telegram user can choose, discuss and publish posts. In a private chat it is the same number as the chat ID.\n    // Put it in the \"Telegram (news bot)\" trigger too (Restrict to User IDs).\n    telegram_owner_id: 'YOUR_TELEGRAM_USER_ID',\n    post_ideas: 3, // Monday: up to this many news items offered as post topics, plus the next evergreen topic\n\n    // Feeds: url (any RSS or Atom feed) or q (a Google News search). name shows in the digest.\n    // Google News: lang 'en' searches the US edition, 'ar' the Lebanon edition. Check a new search's results before adding it.\n    feeds: [\n      // Our software and servers\n      { name: '.NET', url: 'https://devblogs.microsoft.com/dotnet/feed/' },\n      { name: 'Windows', url: 'https://learn.microsoft.com/api/search/rss?search=windows+release+health&locale=en-us' },\n      { name: 'Windows', q: '\"Windows 11\" OR \"Windows 10\" update issue', lang: 'en' },\n      { name: 'Microsoft', q: 'Microsoft .NET OR \"ASP.NET\" OR IIS OR \"SQL Server\" vulnerability OR update', lang: 'en' },\n      { name: 'n8n', url: 'https://github.com/n8n-io/n8n/releases.atom' },\n      { name: 'n8n', q: 'n8n', lang: 'en' },\n      { name: 'AI agents', q: '\"AI agents\" OR \"agentic AI\"', lang: 'en' },\n      { name: 'Automation', q: '\"workflow automation\" OR \"business automation\"', lang: 'en' },\n      // Our clients (Lebanon): official changes they must act on. Arabic finds far more than English here.\n      { name: 'Taxes', q: 'وزارة المالية لبنان ضريبة', lang: 'ar' },\n      { name: 'VAT', q: 'الضريبة على القيمة المضافة لبنان', lang: 'ar' },\n      { name: 'BDL circulars', q: 'مصرف لبنان تعميم', lang: 'ar' },\n      { name: 'Payments (Whish, OMT)', q: 'مؤسسات الدفع الإلكتروني لبنان', lang: 'ar' },\n      { name: 'Minimum wage', q: '\"الحد الأدنى للأجور\" لبنان', lang: 'ar' },\n    ],\n    lookback_days: 2, // only news from the last 2 days (the check runs daily, so nothing is missed)\n    max_per_feed: 15, // the first 15 of each feed (Google News: most relevant first). A feed can set its own max.\n\n    // What the news is scored against. area: the key Gemini tags each item with.\n    areas: {\n      dotnet: 'Ghalleh, MarginTracker and AutoServicePro: .NET 10 (ASP.NET Core Razor Pages, EF Core, Identity), installed under IIS on the client\\'s own Windows PC; Ghalleh with SQLite, MarginTracker with MySQL',\n      windows: 'the clients\\' shop and office PCs: Windows 10 and 11, IIS, running our software all day, often through power cuts',\n      php: 'StockPOS: Laravel 12 on PHP 8.4, MySQL, on the client\\'s PC',\n      n8n: 'our own automation: self-hosted n8n 2.x in Docker on an Oracle Cloud VM, with Postgres (Supabase), Telegram, Gemini and OpenRouter',\n      ai: 'our AI features: Shater, the website assistant (Groq, Cloudflare Workers AI), the Hermes agent, Gemini and OpenRouter models in n8n',\n      hosting: 'demos on Render (free plan), website and Workers on Cloudflare, email through Brevo',\n      clients: 'our clients: small shops, gas stations, garages and distributors in Lebanon (taxes and VAT, invoices, pricing in dollars and lira, Whish and OMT, wages)',\n    },\n    alert_score: 8, // instant Telegram alert from this score\n    digest_min_score: 5, // shown in the Monday digest from this score\n    post_min_score: 7, // the weekly post is about the best news item from this score that clients should know about, else an evergreen topic\n\n    // Weekly post topics when no news item is strong enough. Used in order, each once.\n    evergreen: [\n      'Tracking customer debts at a gas station without the notebook',\n      'Paper vs Excel vs software for a small shop',\n      'Selling through power cuts: keeping a shop running when the electricity goes',\n      'How we built and run dangoo.org',\n      'Pricing in dollars and lira at the same till without mistakes',\n      'Knowing your real profit per item, not just your sales',\n      'Stock counts that match: stopping losses from missing items',\n      'What a garage should track on every car it services',\n      'Whish or cash: keeping both in your end-of-day count',\n      'Backups for a small business: what happens if the shop PC dies',\n      'What small automations save a shop owner every week',\n      'AI assistants for small businesses: what is useful today and what is not',\n      'Software on your own PC or in the cloud: what fits a Lebanese business',\n      'One system instead of five notebooks: sales, stock, debts and expenses together',\n    ],\n\n    // Drafts arrive as pull requests on the website repo. Merging one publishes the post.\n    github_repo: 'N-B-Systems/NB-Systems-site',\n    github_base: 'main',\n    news_path: 'src/content/news',\n    site_url: 'https://nb-systems.naja.live',\n    // On ✅ Publish the LinkedIn text goes to the marketing Worker, which posts it on your LinkedIn profile with this image\n    // (the next 15-minute run, at least 5 minutes later) and puts the link to the post in the first comment.\n    marketing_worker_url: 'https://nb-marketing-worker.naja-dev.workers.dev',\n    linkedin_image: 'https://nb-systems.naja.live/og.jpg', // 1200x630, JPEG or PNG\n    pages_project: 'nb-systems-site', // Cloudflare Pages project: draft previews at https://<branch>.<project>.pages.dev\n\n    // A fixed model, not the 'gemini-flash-latest' alias: in Dec 2026 the alias pointed to Gemini 3.8 Flash, which\n    // answered 503 \"high demand\" most of the time on the free tier.\n    gemini_model: 'gemini-3.5-flash',\n    // Used only when Gemini still fails after 3 tries. Free models that support JSON output, tried in order.\n    openrouter_models: ['nvidia/nemotron-3.5-super-vl:free', 'inclusionai/ling-3.2-flash:free', 'baidu/ernie-5.5-flash-preview:free'],\n  },\n}];\n"
+        "jsCode": "// The one place to change settings for this workflow.\n// Time zone: workflow Settings (the ... menu > Settings > Timezone). It sets the schedule times and the dates in posts.\nreturn [{\n  json: {\n    telegram_chat_id: 'YOUR_TELEGRAM_CHAT_ID', // where the news bot writes (your private chat with it, or a group)\n    // Only this Telegram user can choose, discuss and publish posts. In a private chat it is the same number as the chat ID.\n    // Put it in the \"Telegram (news bot)\" trigger too (Restrict to User IDs).\n    telegram_owner_id: 'YOUR_TELEGRAM_USER_ID',\n    post_ideas: 3, // Monday: up to this many news items offered as post topics, plus the next evergreen topic\n\n    // Feeds: url (any RSS or Atom feed) or q (a Google News search). name shows in the digest.\n    // Google News: lang 'en' searches the US edition, 'ar' the Lebanon edition. Check a new search's results before adding it.\n    feeds: [\n      // Our software and servers\n      { name: '.NET', url: 'https://devblogs.microsoft.com/dotnet/feed/' },\n      { name: 'Windows', url: 'https://learn.microsoft.com/api/search/rss?search=windows+release+health&locale=en-us' },\n      { name: 'Windows', q: '\"Windows 11\" OR \"Windows 10\" update issue', lang: 'en' },\n      { name: 'Microsoft', q: 'Microsoft .NET OR \"ASP.NET\" OR IIS OR \"SQL Server\" vulnerability OR update', lang: 'en' },\n      { name: 'n8n', url: 'https://github.com/n8n-io/n8n/releases.atom' },\n      { name: 'n8n', q: 'n8n', lang: 'en' },\n      { name: 'AI agents', q: '\"AI agents\" OR \"agentic AI\"', lang: 'en' },\n      { name: 'Automation', q: '\"workflow automation\" OR \"business automation\"', lang: 'en' },\n      // Our clients (Lebanon): official changes they must act on. Arabic finds far more than English here.\n      { name: 'Taxes', q: 'وزارة المالية لبنان ضريبة', lang: 'ar' },\n      { name: 'VAT', q: 'الضريبة على القيمة المضافة لبنان', lang: 'ar' },\n      { name: 'BDL circulars', q: 'مصرف لبنان تعميم', lang: 'ar' },\n      { name: 'Payments (Whish, OMT)', q: 'مؤسسات الدفع الإلكتروني لبنان', lang: 'ar' },\n      { name: 'Minimum wage', q: '\"الحد الأدنى للأجور\" لبنان', lang: 'ar' },\n    ],\n    lookback_days: 2, // only news from the last 2 days (the check runs daily, so nothing is missed)\n    max_per_feed: 15, // the first 15 of each feed (Google News: most relevant first). A feed can set its own max.\n\n    // What the news is scored against. area: the key Gemini tags each item with.\n    areas: {\n      dotnet: 'Ghalleh, MarginTracker and AutoServicePro: .NET 10 (ASP.NET Core Razor Pages, EF Core, Identity), installed under IIS on the client\\'s own Windows PC; Ghalleh with SQLite, MarginTracker with MySQL',\n      windows: 'the clients\\' shop and office PCs: Windows 10 and 11, IIS, running our software all day, often through power cuts',\n      php: 'StockPOS: Laravel 12 on PHP 8.4, MySQL, on the client\\'s PC',\n      n8n: 'our own automation: self-hosted n8n 2.x in Docker on an Oracle Cloud VM, with Postgres (Supabase), Telegram, Gemini and OpenRouter',\n      ai: 'our AI features: Shater, the website assistant (Groq, Cloudflare Workers AI), the Hermes agent, Gemini and OpenRouter models in n8n',\n      hosting: 'demos on Render (free plan), website and Workers on Cloudflare, email through Brevo',\n      clients: 'our clients: small shops, gas stations, garages and distributors in Lebanon (taxes and VAT, invoices, pricing in dollars and lira, Whish and OMT, wages)',\n    },\n    alert_score: 8, // instant Telegram alert from this score\n    digest_min_score: 5, // shown in the Monday digest from this score\n    post_min_score: 7, // the weekly post is about the best news item from this score that clients should know about, else an evergreen topic\n\n    // Weekly post topics when no news item is strong enough. Used in order, each once.\n    evergreen: [\n      'Tracking customer debts at a gas station without the notebook',\n      'Paper vs Excel vs software for a small shop',\n      'Selling through power cuts: keeping a shop running when the electricity goes',\n      'How we built and run dangoo.org',\n      'Pricing in dollars and lira at the same till without mistakes',\n      'Knowing your real profit per item, not just your sales',\n      'Stock counts that match: stopping losses from missing items',\n      'What a garage should track on every car it services',\n      'Whish or cash: keeping both in your end-of-day count',\n      'Backups for a small business: what happens if the shop PC dies',\n      'What small automations save a shop owner every week',\n      'AI assistants for small businesses: what is useful today and what is not',\n      'Software on your own PC or in the cloud: what fits a Lebanese business',\n      'One system instead of five notebooks: sales, stock, debts and expenses together',\n    ],\n\n    // Drafts arrive as pull requests on the website repo. Merging one publishes the post.\n    github_repo: 'N-B-Systems/NB-Systems-site',\n    github_base: 'main',\n    news_path: 'src/content/news',\n    site_url: 'https://nb-systems.naja.live',\n    // On ✅ Publish the LinkedIn text goes to the marketing Worker, which posts it on your LinkedIn profile with this image\n    // (the next 15-minute run, at least 5 minutes later) and puts the link to the post in the first comment.\n    marketing_worker_url: 'https://nb-marketing-worker.naja-dev.workers.dev',\n    linkedin_image: 'https://nb-systems.naja.live/og.jpg', // 1200x630, JPEG or PNG\n    pages_project: 'nb-systems-site', // Cloudflare Pages project: draft previews at https://<branch>.<project>.pages.dev\n\n    // A fixed model, not the 'gemini-flash-latest' alias: in Dec 2026 the alias pointed to Gemini 3.8 Flash, which\n    // answered 503 \"high demand\" most of the time on the free tier. 3.6 Flash is Stable with a free tier;\n    // if it gets busy too, 'gemini-3.5-flash-lite' has a higher daily limit (writes a little less well).\n    gemini_model: 'gemini-3.6-flash',\n    // Used only when Gemini still fails after 3 tries. Free models that support JSON output, tried in order.\n    openrouter_models: ['nvidia/nemotron-3.5-super-vl:free', 'inclusionai/ling-3.2-flash:free', 'baidu/ernie-5.5-flash-preview:free'],\n  },\n}];\n"
       },
-      "id": "4ea972cd-345e-48d1-a92d-1c12de965cfa",
+      "id": "f9746647-7caf-41b0-bc0d-645f26ac6c6d",
       "name": "Settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -138,7 +138,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "22574a47-e1f4-48a0-b89e-db2f4c442cdf",
+                    "id": "6240ce57-8391-4ef7-95e1-15fcf746a10e",
                     "leftValue": "={{ $('Daily 07:00 news check').isExecuted }}",
                     "rightValue": "",
                     "operator": {
@@ -148,7 +148,7 @@
                     }
                   },
                   {
-                    "id": "28937168-d13d-4941-8a11-a7f668122018",
+                    "id": "20156d97-2b78-4b4c-bd26-5594ccd5fa6e",
                     "leftValue": "={{ $('Test news check').isExecuted }}",
                     "rightValue": "",
                     "operator": {
@@ -173,7 +173,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "3b8db3e3-dfb8-4a9f-afdb-f5f5934ca575",
+                    "id": "c35f698e-c15c-42cf-832b-7234060a11e7",
                     "leftValue": "={{ $('Monday 08:00 digest').isExecuted }}",
                     "rightValue": "",
                     "operator": {
@@ -198,7 +198,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "d99a13a1-2920-495d-beab-e9b10291d32d",
+                    "id": "29338672-5886-456f-9705-1c5a0f051670",
                     "leftValue": "={{ $('Wednesday 20:00 auto pick').isExecuted }}",
                     "rightValue": "",
                     "operator": {
@@ -223,7 +223,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "1374233e-1c5a-4957-9e28-05a1a7033ecc",
+                    "id": "834d967c-b23f-466f-87a0-c8551eba5848",
                     "leftValue": "={{ $('Telegram (news bot)').isExecuted }}",
                     "rightValue": "",
                     "operator": {
@@ -242,7 +242,7 @@
         },
         "options": {}
       },
-      "id": "a132361b-2a2b-442a-9684-9c7fad52523a",
+      "id": "21055087-6633-4c6b-a99a-e41c44224dcc",
       "name": "Which trigger?",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -255,7 +255,7 @@
       "parameters": {
         "jsCode": "// Reads every feed in Settings (RSS or Atom; Google News searches are RSS) and returns one item per link\n// from the last few days, with a short summary. One failing feed is skipped; if all fail the run stops,\n// so Error Alerts reports it.\nconst s = $('Settings').first().json;\nconst since = Date.now() - s.lookback_days * 86400000;\nconst decode = (t) => t.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')\n  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&#8217;/g, \"'\").replace(/&amp;/g, '&').trim();\nconst tag = (xml, name) => {\n  const m = xml.match(new RegExp('<' + name + '(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</' + name + '>'));\n  return m ? decode(m[1]) : '';\n};\nconst text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\nconst feedUrl = (f) => f.url ?? ('https://news.google.com/rss/search?q=' + encodeURIComponent(f.q + ' when:' + s.lookback_days + 'd') +\n  (f.lang === 'ar' ? '&hl=ar&gl=LB&ceid=LB:ar' : '&hl=en-US&gl=US&ceid=US:en'));\n\nconst out = [];\nconst failed = [];\nfor (const f of s.feeds) {\n  try {\n    const xml = String(await this.helpers.httpRequest({ method: 'GET', url: feedUrl(f), timeout: 20000, json: false }));\n    let kept = 0;\n    for (const it of xml.split(/<item>|<entry>/).slice(1)) {\n      if (kept >= (f.max ?? s.max_per_feed)) break;\n      const link = tag(it, 'link') || (it.match(/<link[^>]*href=\"([^\"]+)\"/)?.[1] ?? '');\n      const pub = Date.parse(tag(it, 'pubDate') || tag(it, 'updated') || tag(it, 'published'));\n      if (!link || (pub && pub < since)) continue;\n      kept++;\n      const summary = f.q ? '' : text(decode(tag(it, 'description') || tag(it, 'content') || tag(it, 'summary')));\n      out.push({ json: {\n        url: link.replace(/&amp;/g, '&'),\n        title: text(tag(it, 'title')).slice(0, 300),\n        source: tag(it, 'source').slice(0, 100) || f.name,\n        feed: f.name,\n        summary: summary.slice(0, 500),\n        published_at: new Date(pub || Date.now()).toISOString(),\n      } });\n    }\n  } catch (e) {\n    failed.push(f.name + ': ' + (e?.message ?? String(e)));\n  }\n}\nif (failed.length === s.feeds.length) throw new Error('Every news feed failed: ' + failed.join('; '));\n// Same link from two feeds: keep the first.\nconst seen = new Set();\nreturn out.filter((i) => !seen.has(i.json.url) && seen.add(i.json.url));\n"
       },
-      "id": "c3bbf114-34b3-4eb7-8a4c-d584fb06005f",
+      "id": "a5827f27-ad65-41c3-9eba-6d05a8713c3d",
       "name": "Fetch news",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -272,7 +272,7 @@
           "queryReplacement": "={{ [$json.url, $json.title, $json.source, $json.feed, $json.summary, $json.published_at] }}"
         }
       },
-      "id": "01158b17-86a7-4c78-9026-f6be9e880bc3",
+      "id": "313b67d1-f81c-44ef-8722-727bc7181d26",
       "name": "Save new items",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -287,7 +287,7 @@
         "query": "SELECT id, url, title, source, feed, summary FROM news.items\nWHERE score IS NULL AND found_at > now() - interval '3 days'\nORDER BY id\nLIMIT 150;",
         "options": {}
       },
-      "id": "7bc58258-7348-415d-bb47-67afa6ef730d",
+      "id": "a64af5de-7bf5-4ee9-b71b-920ed4b3b7de",
       "name": "Unscored items",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -301,7 +301,7 @@
       "parameters": {
         "jsCode": "// One prompt for all unscored items (up to 150 a day), so it is one Gemini call.\nconst s = $('Settings').first().json;\nconst items = $input.all().map((i) => i.json).filter((r) => r.id);\nif (!items.length) return [];\nconst areas = Object.entries(s.areas).map(([k, v]) => '- ' + k + ': ' + v).join('\\n');\nconst list = items.map((r) => ({ id: Number(r.id), title: r.title, source: r.source, feed: r.feed, ...(r.summary ? { summary: r.summary } : {}) }));\nconst prompt = 'You watch the news for NB-Systems, a small Lebanese company that builds and runs business software. What we run, and who we serve:\\n' + areas +\n  '\\n\\nFor each item, score 0 to 10 how much it affects us or our clients, so we act on it:\\n' +\n  '10: a security flaw or breaking change in something above that we must patch or check now (for example a critical IIS, ASP.NET, Windows or n8n vulnerability), or an official Lebanese change clients must apply now (a new VAT rate, invoice rules, pricing rules).\\n' +\n  '7-9: a change coming soon that we must plan for (end of support, a deprecation, a price or free-plan change, a new official decision), or a new feature we could clearly use.\\n' +\n  '4-6: useful to know, or a good topic to explain to clients.\\n' +\n  '0-3: everything else: general tech news, funding rounds, opinion pieces, other countries, politics, minor releases with nothing that affects us.\\n' +\n  'Repeats of the same story: score only the clearest one high, the rest 0-2.\\n' +\n  'Answer with a JSON object {\"items\": [...]}, one entry per item: {\"id\": number, \"score\": number, \"area\": one of ' + JSON.stringify(Object.keys(s.areas)) +\n  ', \"why\": one short sentence in English: what it affects and what we should do, ' +\n  '\"for_clients\": true if business owners (not developers) should hear about it in a short post on our website, \"idea\": if for_clients, one sentence with the post idea, else \"\"}.\\n\\n' +\n  JSON.stringify(list);\nreturn [{ json: { prompt, ids: list.map((r) => r.id) } }];\n"
       },
-      "id": "53d6a166-1c8a-418c-bca2-a5171b630859",
+      "id": "fc51860e-e34d-417a-bb36-96313b7ccdfc",
       "name": "Scoring prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -323,7 +323,7 @@
           "timeout": 120000
         }
       },
-      "id": "df11d039-25f0-4e80-966d-6f8e79caa9fa",
+      "id": "5afbdc7b-1c9d-4d8b-bbc1-de10fcbc64da",
       "name": "Gemini: score",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -349,7 +349,7 @@
           "timeout": 180000
         }
       },
-      "id": "5ca6aa5f-399d-40eb-abfe-ea61cfbebafd",
+      "id": "97fbbb97-d541-45c4-94b2-6fe8e8341f07",
       "name": "Fallback: score (OpenRouter)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -365,7 +365,7 @@
       "parameters": {
         "jsCode": "// Gemini's answer -> one item per scored headline. Unknown ids and bad scores are dropped.\nconst ids = new Set($('Scoring prompt').first().json.ids);\n// Gemini puts the answer in candidates, OpenRouter (the fallback) in choices.\nconst raw = $json.candidates ? ($json.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n  : $json.choices?.[0]?.message?.content ?? '';\nconst text = String(raw).replace(/^\\s*```(json)?|```\\s*$/g, '').trim();\nif (!text) throw new Error('No scores from the model: ' + JSON.stringify($json).slice(0, 300));\nlet parsed;\ntry { parsed = JSON.parse(text); } catch (e) { throw new Error('Scores are not JSON: ' + text.slice(0, 300)); }\nconst rows = Array.isArray(parsed) ? parsed : parsed.items;\nconst s = $('Settings').first().json;\nreturn (Array.isArray(rows) ? rows : [])\n  .filter((r) => ids.has(Number(r.id)) && Number.isFinite(Number(r.score)))\n  .map((r) => ({ json: {\n    id: Number(r.id),\n    score: Math.max(0, Math.min(10, Math.round(Number(r.score)))),\n    area: r.area in s.areas ? r.area : 'clients',\n    why: String(r.why ?? '').slice(0, 300),\n    for_clients: r.for_clients === true,\n    idea: String(r.idea ?? '').slice(0, 300),\n  } }));\n"
       },
-      "id": "d312edc0-ab8c-48d4-a583-cf6e8a9ba954",
+      "id": "72db5786-8262-47c2-9beb-7301b2aa0599",
       "name": "Parse scores",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -382,7 +382,7 @@
           "queryReplacement": "={{ [$json.id, $json.score, $json.area, $json.why, $json.for_clients, $json.idea] }}"
         }
       },
-      "id": "93807e36-4c07-4b3e-bbe9-63fff7e57635",
+      "id": "6cad106c-4ec2-42f4-91d7-e352fa8695c0",
       "name": "Save scores",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -395,7 +395,7 @@
       "parameters": {
         "jsCode": "// Instant alert only for high scores. Nothing to say: no message.\nconst s = $('Settings').first().json;\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst byId = new Map($('Unscored items').all().map((i) => [Number(i.json.id), i.json]));\nconst hot = $('Parse scores').all().map((i) => i.json).filter((r) => r.score >= s.alert_score).sort((a, b) => b.score - a.score);\nif (!hot.length) return [];\nconst lines = hot.slice(0, 8).map((r) => {\n  const n = byId.get(r.id) ?? {};\n  return '<b>' + r.score + '/10</b> · ' + esc(r.area) + '\\n<a href=\"' + esc(n.url) + '\">' + esc(n.title) + '</a>\\n' + esc(r.why);\n});\nreturn [{ json: { text: ('🔔 <b>News that needs action</b>\\n\\n' + lines.join('\\n\\n')).slice(0, 4000) } }];\n"
       },
-      "id": "7e87ec50-9f67-47a0-a639-2e1d2b8ea943",
+      "id": "3e246d95-315c-4232-bc74-193b67c0ccad",
       "name": "Alert text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -416,7 +416,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "95e22e87-bc4c-442b-8074-0881d50922e8",
+      "id": "8640872e-0a4f-4197-ae36-f96997eb3019",
       "name": "Telegram alert",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -433,7 +433,7 @@
           "queryReplacement": "={{ [$('Settings').first().json.digest_min_score] }}"
         }
       },
-      "id": "2c865678-86ab-422c-bcf1-a05bb16ffcfb",
+      "id": "a178ba9f-7d8f-49ae-abc8-4cec84bef50d",
       "name": "Digest news",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -449,7 +449,7 @@
         "query": "SELECT topic FROM news.drafts WHERE status <> 'skipped';",
         "options": {}
       },
-      "id": "b12213d8-4f93-40d7-bfc1-8b82ce0041a3",
+      "id": "9e893d86-8ddf-4e19-8fb9-d18a99a56b6b",
       "name": "Digest past topics",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -464,7 +464,7 @@
       "parameters": {
         "jsCode": "// Monday digest: the week's news that affects our software or clients. Post ideas follow as separate messages with a button.\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst news = $('Digest news').all().map((i) => i.json).filter((r) => r.id);\nconst lines = news.slice(0, 12).map((r) =>\n  '<b>' + r.score + '/10</b> · ' + esc(r.area) + (r.for_clients ? ' · for clients' : '') + ': <a href=\"' + esc(r.url) + '\">' + esc(r.title) + '</a>\\n   ' + esc(r.why));\nconst text = '📰 <b>Weekly news</b>\\n\\n' + (lines.length ? lines.join('\\n\\n') : 'No news this week that affects our software or clients.') +\n  '\\n\\n💡 Post ideas below: tap ✍️ under one to get a draft. If you pick none, one is chosen on Wednesday evening.';\nreturn [{ json: { text: text.slice(0, 4000) } }];\n"
       },
-      "id": "8573865b-7a95-48f8-8828-34bbb828c227",
+      "id": "83abb876-b768-45e0-9f0f-7575d35e732e",
       "name": "Digest text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -485,7 +485,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "74ffd20b-fb4c-4292-b405-fe0a3177fb20",
+      "id": "e95e18fa-74e7-44f7-958e-42d822a120b6",
       "name": "Telegram digest",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -498,7 +498,7 @@
       "parameters": {
         "jsCode": "// One message per post idea, each with a \"Write this post\" button (callback w:<news id>, or w:e for the next evergreen topic).\nconst s = $('Settings').first().json;\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst done = new Set($('Digest past topics').all().map((i) => i.json.topic).filter(Boolean));\nconst ideas = $('Digest news').all().map((i) => i.json)\n  .filter((r) => r.id && r.for_clients && !done.has('news:' + r.id))\n  .slice(0, s.post_ideas)\n  .map((r) => ({ json: { text: '💡 <b>' + esc(r.title) + '</b>\\n' + esc(r.idea || r.why), callback: 'w:' + r.id } }));\nconst topic = s.evergreen.find((t) => !done.has(t));\nif (topic) ideas.push({ json: { text: '💡 Or a general topic: <b>' + esc(topic) + '</b>', callback: 'w:e' } });\nreturn ideas;\n"
       },
-      "id": "6f9c7252-f478-4e2a-b70d-8e4d43329981",
+      "id": "a13b146c-9b9d-4a36-a818-51ce16a1ec7b",
       "name": "Post ideas",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -535,7 +535,7 @@
           ]
         }
       },
-      "id": "45f10655-8bdf-4729-b950-9ba56f2c26c5",
+      "id": "a6d9a615-b549-478c-b12a-f296d53109ff",
       "name": "Telegram post idea",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -550,7 +550,7 @@
         "query": "SELECT count(*)::int AS n FROM news.drafts WHERE created_at >= date_trunc('week', now());",
         "options": {}
       },
-      "id": "76fb5d6a-6452-4c6a-983a-6c3a406d1a65",
+      "id": "db0f100e-939d-4427-a46c-ce02b67b492e",
       "name": "Drafts this week",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -570,7 +570,7 @@
           },
           "conditions": [
             {
-              "id": "ec6ea87f-1a18-4a43-bdd1-d24c6165c5a8",
+              "id": "ebf4b899-2fe3-4463-b25f-84205ed03530",
               "leftValue": "={{ $json.n }}",
               "rightValue": 0,
               "operator": {
@@ -583,7 +583,7 @@
         },
         "options": {}
       },
-      "id": "8fc8b143-e301-4286-930d-5c7b7f069322",
+      "id": "2c4dcc6c-d9bf-4e50-bb5e-969de0e646a1",
       "name": "None yet?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -600,7 +600,7 @@
           "queryReplacement": "={{ [$('Settings').first().json.digest_min_score] }}"
         }
       },
-      "id": "e48cb06b-9649-492c-ba97-e2b97fa592c8",
+      "id": "64d274f5-95a9-45b3-bffc-8d88a0c4e8b1",
       "name": "Week's news",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -614,7 +614,7 @@
       "parameters": {
         "jsCode": "// A button tap or a message from the news bot. Only telegram_owner_id counts (the trigger also restricts it).\nconst s = $('Settings').first().json;\nconst u = $('Telegram (news bot)').first().json;\nconst cb = u.callback_query;\nconst msg = u.message;\nif (String((cb ?? msg)?.from?.id ?? '') !== String(s.telegram_owner_id)) return [];\nif (cb) {\n  const [kind, arg = ''] = String(cb.data ?? '').split(':');\n  return [{ json: { action: { w: 'write', p: 'publish', s: 'skip' }[kind] ?? 'help', arg, query_id: cb.id } }];\n}\nconst text = String(msg?.text ?? '').trim();\nif (!text || text.startsWith('/')) return [{ json: { action: 'help', arg: '', query_id: '' } }];\nreturn [{ json: { action: 'chat', arg: '', query_id: '', text: text.slice(0, 2000), reply_to: Number(msg.reply_to_message?.message_id ?? 0) } }];\n"
       },
-      "id": "b2953659-980a-42b4-8d46-32a448ed8b2d",
+      "id": "3fd624c6-e635-40b4-9bf4-7e92a2e4b66d",
       "name": "Read Telegram",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -634,7 +634,7 @@
           },
           "conditions": [
             {
-              "id": "3f8250a4-3bee-46e7-9efe-4a69da1c5399",
+              "id": "70a2cc5a-93c6-46a9-a87b-d7e3c0c46304",
               "leftValue": "={{ $json.query_id }}",
               "rightValue": "",
               "operator": {
@@ -648,7 +648,7 @@
         },
         "options": {}
       },
-      "id": "bd0bebca-1488-41db-a8fb-4902524dbea2",
+      "id": "80295ada-8fe4-47dc-8822-f001072a4797",
       "name": "From a button?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -666,7 +666,7 @@
           "text": "On it…"
         }
       },
-      "id": "02fc2fa4-2292-4034-96a8-794660347218",
+      "id": "fc198681-2aff-4478-9612-8f8207d48bd8",
       "name": "Answer button",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -689,7 +689,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "de525e21-9d6e-482f-8f9d-b8aa03c4c97d",
+                    "id": "ffb6e13e-58fc-47c5-b99a-c593e61a8ff5",
                     "leftValue": "={{ $('Read Telegram').first().json.action }}",
                     "rightValue": "write",
                     "operator": {
@@ -713,7 +713,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "98520aba-90e5-4f39-8af9-e50d24cff62d",
+                    "id": "887a18f1-46ff-4ed6-8542-7d929bee58e7",
                     "leftValue": "={{ $('Read Telegram').first().json.action }}",
                     "rightValue": "publish",
                     "operator": {
@@ -737,7 +737,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "b08d15ed-f970-471c-af03-4bdbee6780ab",
+                    "id": "3683d5f1-f6fe-4275-957b-7ba846b8440a",
                     "leftValue": "={{ $('Read Telegram').first().json.action }}",
                     "rightValue": "skip",
                     "operator": {
@@ -761,7 +761,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "b64b6203-af66-4b6b-b22b-93a80ab4ada2",
+                    "id": "6e40b627-af71-4b17-b50b-8c4df59177a2",
                     "leftValue": "={{ $('Read Telegram').first().json.action }}",
                     "rightValue": "chat",
                     "operator": {
@@ -785,7 +785,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "ea9874f9-a8ba-461d-96ee-2b2841d2be56",
+                    "id": "30f2c1d6-53b5-4181-9754-becce9e3a8e2",
                     "leftValue": "={{ $('Read Telegram').first().json.action }}",
                     "rightValue": "help",
                     "operator": {
@@ -803,7 +803,7 @@
         },
         "options": {}
       },
-      "id": "13ecc08f-8ebf-40c5-a13c-8c0cf1fa55d1",
+      "id": "ddbbc14d-8c33-4e30-b2da-f7fe18bef9c8",
       "name": "What to do?",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -820,7 +820,7 @@
           "queryReplacement": "={{ [$('Read Telegram').first().json.arg] }}"
         }
       },
-      "id": "b39374e1-fc8e-470f-aa4f-7438453a66ae",
+      "id": "b250f4a5-21f6-4db1-90ad-cb5f01b7f178",
       "name": "Chosen item",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -836,7 +836,7 @@
         "query": "SELECT topic FROM news.drafts WHERE status <> 'skipped';",
         "options": {}
       },
-      "id": "2042ece7-6eef-4f39-bf90-94f7998943c8",
+      "id": "990783d7-1aa7-40e0-a504-09f1f40cda9f",
       "name": "Past topics",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -851,7 +851,7 @@
       "parameters": {
         "jsCode": "// The post topic. From Telegram: the news item you tapped (w:<id>) or the next evergreen topic (w:e).\n// From the Wednesday auto pick: the best unused news item for clients from post_min_score, else the next evergreen topic.\nconst s = $('Settings').first().json;\nconst done = new Set($('Past topics').all().map((i) => i.json.topic).filter(Boolean));\nconst fromTelegram = $('Read Telegram').isExecuted;\nconst arg = fromTelegram ? $('Read Telegram').first().json.arg : '';\nlet item = null;\nif (fromTelegram && arg !== 'e') {\n  item = $('Chosen item').all().map((i) => i.json).find((r) => r.id) ?? null;\n  if (!item) return [{ json: { topic: null, reason: 'That news item was not found.' } }];\n  if (done.has('news:' + item.id)) return [{ json: { topic: null, reason: 'A post about this one was already written. Reply to its draft to change it.' } }];\n} else if (!fromTelegram) {\n  const news = $(\"Week's news\").all().map((i) => i.json).filter((r) => r.id);\n  item = news.find((r) => r.score >= s.post_min_score && r.for_clients && !done.has('news:' + r.id)) ?? null;\n}\nif (item) {\n  return [{ json: { topic: 'news:' + item.id, item_id: Number(item.id), kind: 'news', brief: {\n    headline: item.title, source: item.source, url: item.url, why: item.why, idea: item.idea, summary: item.summary ?? '',\n  } } }];\n}\nconst topic = s.evergreen.find((t) => !done.has(t));\nreturn [{ json: topic ? { topic, item_id: 0, kind: 'evergreen', brief: { topic } }\n  : { topic: null, reason: 'No post: every evergreen topic is used. Add topics in Settings.' } }];\n"
       },
-      "id": "2d4aa9d2-f0c7-46cb-b7b1-339e2bd4da20",
+      "id": "f2c6fc1d-8fbc-4618-9a90-2ceb247d753b",
       "name": "Pick topic",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -872,7 +872,7 @@
           },
           "conditions": [
             {
-              "id": "961bd1fd-e498-4149-b0cc-44d213e40180",
+              "id": "93561520-848b-4098-af8c-2a8645585d41",
               "leftValue": "={{ $json.topic }}",
               "rightValue": "",
               "operator": {
@@ -886,7 +886,7 @@
         },
         "options": {}
       },
-      "id": "e490323b-2618-4be9-8c6e-ece71c74b189",
+      "id": "ae7a39cd-2f6e-4a1a-9d9f-1d3eff086696",
       "name": "Has a topic?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -899,7 +899,7 @@
       "parameters": {
         "jsCode": "return [{ json: { text: '⚠️ ' + $json.reason } }];\n"
       },
-      "id": "eb390fe0-e127-4a4a-8cf1-0c0800788a8f",
+      "id": "f15e3938-8960-44b6-a841-0d6d3a927c67",
       "name": "No topic text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -912,7 +912,7 @@
       "parameters": {
         "jsCode": "const AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all']; // the website's tags (content.config.ts)\nconst RULES = 'Rules: team voice (\"we\"), never a personal name. Plain, friendly English for busy owners, not developers: no jargon, short sentences, 350 to 600 words. ' +\n  'Use ## subheadings and short lists where they help. No title heading in the body. No em dashes, no hype words, no emojis. ' +\n  'At the end, one or two sentences on how we or our software help with this, not salesy, and invite them to try the free demo on our website. ' +\n  'The Arabic version: plain Modern Standard Arabic, the same meaning, headings and lists; product, company and software names stay in Latin letters ' +\n  '(NB-Systems, Ghalleh, Windows, Wi-Fi, WhatsApp); keep any [CHECK: ...] notes, in English.';\nconst POST_JSON = '\"title\": at most 70 characters, \"description\": one sentence, at most 155 characters, \"body\": the post in Markdown, ' +\n  '\"title_ar\", \"description_ar\", \"body_ar\": the Arabic version of each, ' +\n  '\"affects\": the businesses it matters to, an array of ' + JSON.stringify(AFFECTS) + ' (\"all\" alone if it matters to every business)';\n\nconst s = $('Settings').first().json;\nconst b = $json.brief;\nconst subject = $json.kind === 'news'\n  ? 'Explain this news to our readers: \"' + b.headline + '\" (' + b.source + '). Why it matters: ' + b.why + ' Post idea: ' + b.idea + '\\n' +\n    (b.summary ? 'What the source says (first lines only): ' + b.summary + '\\n' : '') +\n    'You only know the headline' + (b.summary ? ' and these lines' : '') + '. Do not invent numbers, dates, rates, versions or rules. Every fact you are not sure of goes in [CHECK: ...] so the editor verifies it against the source before publishing. ' +\n    'Explain what it means in practice for a small business and what the owner should do. Never copy text from the article.'\n  : 'Write a practical, evergreen post on this topic: \"' + b.topic + '\". Use real situations from small businesses in Lebanon (power cuts, dollars and lira, customers on credit). ' +\n    'Do not invent statistics; anything that needs a real number goes in [CHECK: ...].';\nconst prompt = 'You write the news section of the website of NB-Systems, a Lebanese company that builds business software for ' + s.areas.clients + '.\\n\\n' + subject + '\\n\\n' +\n  RULES + '\\n' +\n  'Also write a LinkedIn version: 3 to 5 short lines in first person plural, ending with a line saying the full post is in the first comment (the link goes there, not in the text), at most 3 hashtags.\\n' +\n  'Answer with JSON: {\"slug\": lowercase English words joined by hyphens, at most 6 words, ' + POST_JSON + ', \"linkedin\": the LinkedIn text in English}.';\nreturn [{ json: { ...$json, prompt } }];\n"
       },
-      "id": "fdf8ffb7-558f-41ce-a9df-f9d9d25c7533",
+      "id": "9c109d14-6653-4a7f-b6f9-ec269a68dab7",
       "name": "Post prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -934,7 +934,7 @@
           "timeout": 120000
         }
       },
-      "id": "a04d6bfa-86fe-4676-8c87-4e0b7c9801f5",
+      "id": "00245d2d-9b82-4869-8d3e-d2420c6b9035",
       "name": "Gemini: write post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -960,7 +960,7 @@
           "timeout": 180000
         }
       },
-      "id": "32aee9a9-d3d3-4dfb-adc0-93cdda26a04a",
+      "id": "d95d99f7-5506-4daf-9a54-2464795aa87b",
       "name": "Fallback: write post (OpenRouter)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -976,7 +976,7 @@
       "parameters": {
         "jsCode": "// The model's first draft -> both Markdown files, the branch and the pull request text.\n\n// Gemini puts the answer in candidates, OpenRouter (the fallback) in choices.\nconst answerJson = (r, what) => {\n  const raw = r.candidates ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n    : r.choices?.[0]?.message?.content ?? '';\n  const text = String(raw).replace(/^\\s*\\u0060\\u0060\\u0060(json)?|\\u0060\\u0060\\u0060\\s*$/g, '').trim();\n  if (!text) throw new Error('The model gave no ' + what + ': ' + JSON.stringify(r).slice(0, 300));\n  try { return JSON.parse(text); } catch (e) { throw new Error('The ' + what + ' is not JSON: ' + text.slice(0, 300)); }\n};\n// House style: no em or en dashes.\nconst clean = (t) => String(t ?? '').replace(/\\s*[\\u2014\\u2013]\\s*/g, ', ').trim();\n/** The post's fields, checked. Throws if a part is missing, so a broken draft never reaches GitHub. */\nconst postParts = (d) => {\n  const AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all'];\n  let affects = (Array.isArray(d.affects) ? d.affects : []).filter((a) => AFFECTS.includes(a));\n  if (!affects.length || affects.includes('all')) affects = ['all'];\n  const p = {\n    title: clean(d.title).slice(0, 90),\n    description: clean(d.description).slice(0, 200),\n    body: clean(d.body).replace(/^#\\s.*\\n+/, ''), // the page shows the title already\n    title_ar: clean(d.title_ar).slice(0, 120),\n    description_ar: clean(d.description_ar).slice(0, 200),\n    body_ar: clean(d.body_ar).replace(/^#\\s.*\\n+/, ''),\n    affects: [...new Set(affects)],\n  };\n  if (!p.title || !p.description || p.body.length < 400) throw new Error('The post is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  if (!p.title_ar || !p.description_ar || p.body_ar.length < 300) throw new Error('The Arabic version is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  return p;\n};\n/** One language's Markdown file, as src/content/news/ expects it. */\nconst postFile = (p, lang, date, source) => '---\\n' +\n  'title: ' + JSON.stringify(lang === 'ar' ? p.title_ar : p.title) + '\\n' +\n  'description: ' + JSON.stringify(lang === 'ar' ? p.description_ar : p.description) + '\\n' +\n  'date: ' + date + '\\n' +\n  (source ? 'source: ' + JSON.stringify(source) + '\\n' : '') +\n  'affects: ' + JSON.stringify(p.affects) + '\\n' +\n  'made_with: [\"n8n\", \"ai\"]\\n' +\n  '---\\n\\n' + (lang === 'ar' ? p.body_ar : p.body) + '\\n';\n/** The front matter and body of a stored file, back into the post's fields. */\nconst readFile = (md) => {\n  const m = String(md ?? '').match(/^---\\n([\\s\\S]*?)\\n---\\n\\n?([\\s\\S]*)$/);\n  const fm = Object.fromEntries((m?.[1] ?? '').split('\\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));\n  const val = (k) => { try { return JSON.parse(fm[k]); } catch (e) { return fm[k]; } };\n  return { title: val('title'), description: val('description'), date: fm.date, source: val('source') ?? null, affects: val('affects'), body: (m?.[2] ?? '').trim() };\n};\nconst b64 = (t) => Buffer.from(t, 'utf8').toString('base64');\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst checksIn = (t) => (String(t).match(/\\[CHECK:[^\\]]*\\]/g) ?? []).length;\n/** The preview of a branch on Cloudflare Pages (branch names here are already valid preview aliases). */\nconst previews = (s, branch, name) => {\n  const base = 'https://' + branch + '.' + s.pages_project + '.pages.dev';\n  return '👀 Preview (ready about a minute after each change): <a href=\"' + base + '/news/' + name + '/\">English</a> | <a href=\"' + base + '/ar/news/' + name + '/\">العربية</a>';\n};\n\nconst s = $('Settings').first().json;\nconst pick = $('Pick topic').first().json;\nconst d = answerJson($json, 'post');\nconst p = postParts(d);\nconst slugOf = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 8).join('-');\nconst slug = /^[a-z0-9]+(-[a-z0-9]+){0,7}$/.test(d.slug ?? '') ? d.slug : slugOf(p.title);\nconst now = DateTime.now(); // workflow time zone\nconst date = now.toFormat('yyyy-MM-dd');\nconst name = date + '-' + (slug || 'post');\n// Lowercase letters, digits and hyphens, under 28 characters: Cloudflare Pages uses it as is for the preview address.\nconst branch = 'news-' + now.toFormat('yyyyMMdd') + '-' + Math.random().toString(36).slice(2, 6);\nconst url = s.site_url + '/news/' + name + '/';\nconst source = pick.kind === 'news' ? pick.brief.url : null;\nconst md = postFile(p, 'en', date, source);\nconst md_ar = postFile(p, 'ar', date, source);\nconst checks = checksIn(p.body);\nconst linkedin = clean(d.linkedin);\nconst pr_body = [\n  '**News post draft**, in English and Arabic, from the News Watcher (n8n). Review and publish it from Telegram (✅ Publish), or merge here.',\n  '',\n  pick.kind === 'news' ? 'About: [' + pick.brief.headline + '](' + source + ') · ' + pick.brief.why : 'Evergreen topic: ' + pick.topic,\n  '',\n  '- ' + (checks ? checks + ' fact(s) marked [CHECK: ...] to verify against the source' : 'No [CHECK] notes, still read it once for facts'),\n  '- Tags: ' + p.affects.join(', '),\n  '- Live after publishing: ' + url + ' and ' + s.site_url + '/ar/news/' + name + '/',\n  '',\n  'LinkedIn post (goes out on your profile when you publish, with the link as the first comment):',\n  '',\n  '\\u0060\\u0060\\u0060',\n  linkedin,\n  '\\u0060\\u0060\\u0060',\n].join('\\n');\nreturn [{ json: {\n  name, title: p.title, url, branch, affects: p.affects, source, checks, linkedin, md, md_ar,\n  path: s.news_path + '/' + name + '.md',\n  content: b64(md),\n  path_ar: s.news_path + '/ar/' + name + '.md',\n  content_ar: b64(md_ar),\n  pr_title: 'News: ' + p.title,\n  pr_body,\n  topic: pick.topic,\n  item_id: pick.item_id,\n} }];\n"
       },
-      "id": "fd777502-d5f3-4dc2-905b-7aaa424efec6",
+      "id": "a8238f22-9b82-4c89-a493-0be5e4010dd6",
       "name": "Post file",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1008,7 +1008,7 @@
           "timeout": 30000
         }
       },
-      "id": "85acdd9c-91c6-4d1a-afff-0352b464f5f4",
+      "id": "15c0a281-99ac-41eb-8ea3-44ac30d744cd",
       "name": "Get main branch",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1043,7 +1043,7 @@
           "timeout": 30000
         }
       },
-      "id": "1cd8d198-113c-45f9-a067-e9142607a74e",
+      "id": "dff91fb1-ad95-4e96-87e4-2b562aa898af",
       "name": "Create branch",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1078,7 +1078,7 @@
           "timeout": 30000
         }
       },
-      "id": "de80e853-bac9-4a33-aad4-caf1ab7b595e",
+      "id": "84435123-3e7e-4eff-937d-dc46891d757d",
       "name": "Add post file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1113,7 +1113,7 @@
           "timeout": 30000
         }
       },
-      "id": "9f86ff5b-7c41-4b19-8342-66846da8ca54",
+      "id": "b60c0a01-013f-4a5a-9e77-2734393aa497",
       "name": "Add Arabic file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1148,7 +1148,7 @@
           "timeout": 30000
         }
       },
-      "id": "01b680b6-14b7-41b2-a4ac-d239e6326ff6",
+      "id": "1a20a74f-0990-44c2-bc3f-2572c4b2fdf9",
       "name": "Open pull request",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1165,7 +1165,7 @@
           "queryReplacement": "={{ [$('Post file').first().json.topic, $('Post file').first().json.item_id, $('Post file').first().json.title, $json.html_url, $json.number, $('Post file').first().json.branch, $('Post file').first().json.name, $('Post file').first().json.md, $('Post file').first().json.md_ar, $('Add post file').first().json.content.sha, $('Add Arabic file').first().json.content.sha, $('Post file').first().json.linkedin] }}"
         }
       },
-      "id": "912df573-3cfa-4408-9670-ae105fe95a73",
+      "id": "6750365b-d201-4cac-a707-ab17af758bbe",
       "name": "Record draft",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1178,7 +1178,7 @@
       "parameters": {
         "jsCode": "// The new draft in Telegram: what it is, the previews, and the buttons (in the Telegram node).\n\n// Gemini puts the answer in candidates, OpenRouter (the fallback) in choices.\nconst answerJson = (r, what) => {\n  const raw = r.candidates ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n    : r.choices?.[0]?.message?.content ?? '';\n  const text = String(raw).replace(/^\\s*\\u0060\\u0060\\u0060(json)?|\\u0060\\u0060\\u0060\\s*$/g, '').trim();\n  if (!text) throw new Error('The model gave no ' + what + ': ' + JSON.stringify(r).slice(0, 300));\n  try { return JSON.parse(text); } catch (e) { throw new Error('The ' + what + ' is not JSON: ' + text.slice(0, 300)); }\n};\n// House style: no em or en dashes.\nconst clean = (t) => String(t ?? '').replace(/\\s*[\\u2014\\u2013]\\s*/g, ', ').trim();\n/** The post's fields, checked. Throws if a part is missing, so a broken draft never reaches GitHub. */\nconst postParts = (d) => {\n  const AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all'];\n  let affects = (Array.isArray(d.affects) ? d.affects : []).filter((a) => AFFECTS.includes(a));\n  if (!affects.length || affects.includes('all')) affects = ['all'];\n  const p = {\n    title: clean(d.title).slice(0, 90),\n    description: clean(d.description).slice(0, 200),\n    body: clean(d.body).replace(/^#\\s.*\\n+/, ''), // the page shows the title already\n    title_ar: clean(d.title_ar).slice(0, 120),\n    description_ar: clean(d.description_ar).slice(0, 200),\n    body_ar: clean(d.body_ar).replace(/^#\\s.*\\n+/, ''),\n    affects: [...new Set(affects)],\n  };\n  if (!p.title || !p.description || p.body.length < 400) throw new Error('The post is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  if (!p.title_ar || !p.description_ar || p.body_ar.length < 300) throw new Error('The Arabic version is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  return p;\n};\n/** One language's Markdown file, as src/content/news/ expects it. */\nconst postFile = (p, lang, date, source) => '---\\n' +\n  'title: ' + JSON.stringify(lang === 'ar' ? p.title_ar : p.title) + '\\n' +\n  'description: ' + JSON.stringify(lang === 'ar' ? p.description_ar : p.description) + '\\n' +\n  'date: ' + date + '\\n' +\n  (source ? 'source: ' + JSON.stringify(source) + '\\n' : '') +\n  'affects: ' + JSON.stringify(p.affects) + '\\n' +\n  'made_with: [\"n8n\", \"ai\"]\\n' +\n  '---\\n\\n' + (lang === 'ar' ? p.body_ar : p.body) + '\\n';\n/** The front matter and body of a stored file, back into the post's fields. */\nconst readFile = (md) => {\n  const m = String(md ?? '').match(/^---\\n([\\s\\S]*?)\\n---\\n\\n?([\\s\\S]*)$/);\n  const fm = Object.fromEntries((m?.[1] ?? '').split('\\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));\n  const val = (k) => { try { return JSON.parse(fm[k]); } catch (e) { return fm[k]; } };\n  return { title: val('title'), description: val('description'), date: fm.date, source: val('source') ?? null, affects: val('affects'), body: (m?.[2] ?? '').trim() };\n};\nconst b64 = (t) => Buffer.from(t, 'utf8').toString('base64');\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst checksIn = (t) => (String(t).match(/\\[CHECK:[^\\]]*\\]/g) ?? []).length;\n/** The preview of a branch on Cloudflare Pages (branch names here are already valid preview aliases). */\nconst previews = (s, branch, name) => {\n  const base = 'https://' + branch + '.' + s.pages_project + '.pages.dev';\n  return '👀 Preview (ready about a minute after each change): <a href=\"' + base + '/news/' + name + '/\">English</a> | <a href=\"' + base + '/ar/news/' + name + '/\">العربية</a>';\n};\n\nconst s = $('Settings').first().json;\nconst f = $('Post file').first().json;\nconst host = f.source ? new URL(f.source).hostname.replace(/^www\\./, '') : 'NB-Systems';\nconst text = '✍️ <b>New post draft</b>: ' + esc(f.title) + '\\n' +\n  'Affects: ' + esc(f.affects.join(', ')) + ' · Source: ' + esc(host) + (f.checks ? ' · <b>' + f.checks + ' fact(s) marked [CHECK]</b>' : '') + '\\n\\n' +\n  previews(s, f.branch, f.name) + '\\n\\n' +\n  '💬 Reply to this message to ask about the post or to change it.';\nreturn [{ json: { text, draft_id: Number($json.id) } }];\n"
       },
-      "id": "0495982e-202d-4bc3-aa1e-a0613b591770",
+      "id": "57938a3d-13af-40d8-9dd9-e0d7dec32918",
       "name": "Draft message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1220,7 +1220,7 @@
           ]
         }
       },
-      "id": "83d8dfe9-074b-4012-a2d9-930d33a7bf20",
+      "id": "d0719fa6-e0b3-4667-8f52-7f08fcb8965f",
       "name": "Telegram draft",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -1237,7 +1237,7 @@
           "queryReplacement": "={{ [$('Draft message').isExecuted ? $('Draft message').first().json.draft_id : $('Chat reply').first().json.draft_id, $json.result.message_id] }}"
         }
       },
-      "id": "5e89bc5d-c19f-4a72-a387-18033e221548",
+      "id": "532eda1a-51b0-4b33-9b2c-2b5d49c8d708",
       "name": "Save message id",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1254,7 +1254,7 @@
           "queryReplacement": "={{ [$('Read Telegram').first().json.arg] }}"
         }
       },
-      "id": "dd1bd783-ceb8-4246-9b48-8051b35da561",
+      "id": "09fb7d11-917d-4c77-9813-0ed7d380b26c",
       "name": "Draft",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1268,7 +1268,7 @@
       "parameters": {
         "jsCode": "// Publish or skip: only an open draft can be changed. next: merge, close or reply.\nconst r = $json;\nconst action = $('Read Telegram').first().json.action;\nif (!r.id) return [{ json: { next: 'reply', text: 'That draft was not found.' } }];\nif (r.status !== 'open') return [{ json: { next: 'reply', text: 'This draft is already ' + r.status + '.' } }];\nreturn [{ json: { ...r, next: action === 'publish' ? 'merge' : 'close' } }];\n"
       },
-      "id": "a3660535-3784-4ed0-aadb-c0c12de74852",
+      "id": "3419d79e-e49f-40dc-bd2a-98961967aa72",
       "name": "Check draft",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1291,7 +1291,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "bb7ee355-8691-4445-834d-5f0027e11a7e",
+                    "id": "99fa4456-0814-423e-9f13-5eb7bbec306d",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "merge",
                     "operator": {
@@ -1315,7 +1315,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "bcd52d16-47f1-4c47-9358-279e5af47341",
+                    "id": "0ef93fb1-c8dd-4754-b54e-7b19c3bf012e",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "close",
                     "operator": {
@@ -1339,7 +1339,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "9c1f2f0c-2a0f-4dcd-8edb-cb59af2136cd",
+                    "id": "a6ac9164-c621-444d-8d97-dd91d20747bb",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "reply",
                     "operator": {
@@ -1357,7 +1357,7 @@
         },
         "options": {}
       },
-      "id": "6baaab1a-8852-4d10-aea2-b56afb11aecc",
+      "id": "0f869d16-4490-45ff-bd3f-6debcd52cae5",
       "name": "Merge or close?",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -1392,7 +1392,7 @@
           "timeout": 30000
         }
       },
-      "id": "1cc307f4-3f86-4b8f-a025-821dae284a67",
+      "id": "5f5c5f4f-d44c-45b1-b6de-b2c79158b249",
       "name": "Merge pull request",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1409,7 +1409,7 @@
           "queryReplacement": "={{ [$('Check draft').first().json.id] }}"
         }
       },
-      "id": "607dc627-a887-40f2-84d5-ecebf9c76751",
+      "id": "190843c2-061d-430a-b3f7-ca2e5b165c93",
       "name": "Mark published",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1422,7 +1422,7 @@
       "parameters": {
         "jsCode": "// The marketing Worker's post (see Marketing/nb-marketing-worker): LinkedIn only, the fixed image, the link as the first comment.\nconst s = $('Settings').first().json;\nconst d = $('Check draft').first().json;\nconst post = {\n  id: ('news-' + d.name).slice(0, 64).replace(/-+$/, ''),\n  type: 'image',\n  platforms: ['linkedin'],\n  caption: d.linkedin || d.title,\n  hashtags: [],\n  link: s.site_url + '/news/' + d.name + '/',\n  scheduled_at: new Date(Date.now() + 6 * 60 * 1000).toISOString(), // the Worker wants at least 5 minutes ahead\n};\nreturn [{ json: { post: JSON.stringify(post) } }];\n"
       },
-      "id": "acea657a-7c77-4d81-89ce-2ff6c39f4659",
+      "id": "0b38ccc4-9cbe-470b-b2ed-2f08eb4b5adb",
       "name": "LinkedIn post",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1443,7 +1443,7 @@
           "timeout": 30000
         }
       },
-      "id": "a773e53b-911f-4edf-b847-45fa920122a7",
+      "id": "5c4c6a04-6a89-49c0-b46e-1dd89bd7e8be",
       "name": "LinkedIn image",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1479,7 +1479,7 @@
           "timeout": 30000
         }
       },
-      "id": "b8edb62a-c629-43b5-a09d-75334575914b",
+      "id": "8561474e-5f02-4afa-8bfc-3c58ff79299b",
       "name": "Queue LinkedIn post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1493,7 +1493,7 @@
       "parameters": {
         "jsCode": "const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst s = $('Settings').first().json;\nconst d = $('Check draft').first().json;\nconst q = $('Queue LinkedIn post').isExecuted ? $('Queue LinkedIn post').first().json : {};\nconst linkedin = !d.linkedin ? ''\n  : q.ok ? '\\n\\n📣 LinkedIn: queued, on your profile within about 20 minutes, link in the first comment.'\n  : '\\n\\n⚠️ LinkedIn post failed: ' + esc(q.error?.message ?? q.error ?? 'no answer from the marketing Worker') + '\\nPost it by hand:\\n<code>' + esc(d.linkedin) + '</code>';\nreturn [{ json: { text: '✅ <b>Published</b>: ' + esc(d.title) + '\\n' +\n  'Live in about a minute: <a href=\"' + s.site_url + '/news/' + d.name + '/\">English</a> | <a href=\"' + s.site_url + '/ar/news/' + d.name + '/\">العربية</a>' +\n  linkedin } }];\n"
       },
-      "id": "87c73ca4-4848-4746-b954-89eea640fea2",
+      "id": "158999e6-d360-47ff-8259-14a398048ec0",
       "name": "Published text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1528,7 +1528,7 @@
           "timeout": 30000
         }
       },
-      "id": "a4ee6140-070e-436d-b9a5-fc566f760899",
+      "id": "af01bb8e-1bab-4735-b016-128117b36d17",
       "name": "Close pull request",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1545,7 +1545,7 @@
           "queryReplacement": "={{ [$('Check draft').first().json.id] }}"
         }
       },
-      "id": "e9fbfc93-4bd7-482d-a7b5-5548beab1dfa",
+      "id": "53a7015a-2968-4dd5-afdd-237585331e1f",
       "name": "Mark skipped",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1559,7 +1559,7 @@
       "parameters": {
         "jsCode": "return [{ json: { text: '❌ Skipped: ' + $('Check draft').first().json.title + '. The topic is free again.' } }];\n"
       },
-      "id": "c4457a8a-3a7f-4913-90fa-4e39c9b6f201",
+      "id": "70e115b6-547d-40f9-85c8-293a3846cd7d",
       "name": "Skipped text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1576,7 +1576,7 @@
           "queryReplacement": "={{ [$('Read Telegram').first().json.reply_to] }}"
         }
       },
-      "id": "777e1229-d877-463c-a23f-f9a740b07c0a",
+      "id": "044f5330-9008-452a-b5ac-d2c6913d5918",
       "name": "Draft for chat",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1597,7 +1597,7 @@
           },
           "conditions": [
             {
-              "id": "7bb372d4-160c-4015-9ec5-834098ad4767",
+              "id": "685d93c6-f3f5-4086-886e-b24f20dfb085",
               "leftValue": "={{ $json.id }}",
               "rightValue": "",
               "operator": {
@@ -1611,7 +1611,7 @@
         },
         "options": {}
       },
-      "id": "27095a72-34b2-4270-abc0-aee6ade818fe",
+      "id": "f407ab01-2a0e-4f20-bddd-80a4b5185a0f",
       "name": "Open draft?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1624,7 +1624,7 @@
       "parameters": {
         "jsCode": "return [{ json: { text: 'No draft is open. Tap ✍️ under a post idea first (they come with the Monday digest).' } }];\n"
       },
-      "id": "271c19f7-96f6-42f2-87eb-cc7a2507bb56",
+      "id": "dad4ce76-038d-4176-98fe-3d57ed4f2923",
       "name": "No draft text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1637,7 +1637,7 @@
       "parameters": {
         "jsCode": "// Your message, the draft, the news it is about and the conversation so far, for the model that wrote the post.\n\nconst AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all']; // the website's tags (content.config.ts)\nconst RULES = 'Rules: team voice (\"we\"), never a personal name. Plain, friendly English for busy owners, not developers: no jargon, short sentences, 350 to 600 words. ' +\n  'Use ## subheadings and short lists where they help. No title heading in the body. No em dashes, no hype words, no emojis. ' +\n  'At the end, one or two sentences on how we or our software help with this, not salesy, and invite them to try the free demo on our website. ' +\n  'The Arabic version: plain Modern Standard Arabic, the same meaning, headings and lists; product, company and software names stay in Latin letters ' +\n  '(NB-Systems, Ghalleh, Windows, Wi-Fi, WhatsApp); keep any [CHECK: ...] notes, in English.';\nconst POST_JSON = '\"title\": at most 70 characters, \"description\": one sentence, at most 155 characters, \"body\": the post in Markdown, ' +\n  '\"title_ar\", \"description_ar\", \"body_ar\": the Arabic version of each, ' +\n  '\"affects\": the businesses it matters to, an array of ' + JSON.stringify(AFFECTS) + ' (\"all\" alone if it matters to every business)';\n\nconst d = $json;\nconst msg = $('Read Telegram').first().json.text;\nconst history = (Array.isArray(d.messages) ? d.messages : []).slice(-20)\n  .map((m) => (m.role === 'editor' ? 'Editor: ' : 'You: ') + m.text).join('\\n');\nconst about = d.item_title\n  ? 'The news it is about: \"' + d.item_title + '\" (' + (d.item_url ?? '') + '). Why it matters: ' + (d.item_why ?? '') + (d.item_summary ? ' First lines of the source: ' + d.item_summary : '') +\n    '\\nYou only know the headline' + (d.item_summary ? ' and these lines' : '') + ', not the full article: say so if asked about details, and never make them up.'\n  : 'It is an evergreen post, not about a news item.';\nconst prompt = 'You wrote this draft for the news section of the NB-Systems website (a Lebanese company that builds business software for small businesses). ' +\n  'The editor, the owner of NB-Systems, talks to you about it in Telegram.\\n\\n' + about + '\\n\\n' +\n  'English file:\\n' + d.md_en + '\\n\\nArabic file:\\n' + d.md_ar + '\\n\\n' +\n  (history ? 'The conversation so far:\\n' + history + '\\n\\n' : '') +\n  'The editor now says: ' + msg + '\\n\\n' +\n  'If it is a question, answer it briefly and honestly. If they ask for a change (or agree to one you suggested), make it in both languages and keep everything else as it is. ' +\n  RULES + '\\n' +\n  'Answer with JSON: {\"reply\": your answer to the editor in their language, short, plain text, \"changed\": true or false' +\n  ', and only if changed the whole updated post: ' + POST_JSON + '}.';\nreturn [{ json: { prompt, draft_id: Number(d.id) } }];\n"
       },
-      "id": "864f93bd-70dc-45c0-871e-9d19197ea838",
+      "id": "6b004612-56b3-4b1e-b153-e7945f71b581",
       "name": "Chat prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1659,7 +1659,7 @@
           "timeout": 120000
         }
       },
-      "id": "06e0326b-86a7-46d1-8a10-524b73fc01db",
+      "id": "823d1fb5-5f2b-4f2b-80a7-cdb0d75c9e02",
       "name": "Gemini: chat",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1685,7 +1685,7 @@
           "timeout": 180000
         }
       },
-      "id": "02a1f8e8-8c9a-48ff-a372-87c21a6e7498",
+      "id": "048b8228-9144-4e36-b734-1084bc838b79",
       "name": "Fallback: chat (OpenRouter)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1701,7 +1701,7 @@
       "parameters": {
         "jsCode": "// The model's answer: a reply, and if it changed the post, both files again (same names, so the pull request just updates).\n\n// Gemini puts the answer in candidates, OpenRouter (the fallback) in choices.\nconst answerJson = (r, what) => {\n  const raw = r.candidates ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n    : r.choices?.[0]?.message?.content ?? '';\n  const text = String(raw).replace(/^\\s*\\u0060\\u0060\\u0060(json)?|\\u0060\\u0060\\u0060\\s*$/g, '').trim();\n  if (!text) throw new Error('The model gave no ' + what + ': ' + JSON.stringify(r).slice(0, 300));\n  try { return JSON.parse(text); } catch (e) { throw new Error('The ' + what + ' is not JSON: ' + text.slice(0, 300)); }\n};\n// House style: no em or en dashes.\nconst clean = (t) => String(t ?? '').replace(/\\s*[\\u2014\\u2013]\\s*/g, ', ').trim();\n/** The post's fields, checked. Throws if a part is missing, so a broken draft never reaches GitHub. */\nconst postParts = (d) => {\n  const AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all'];\n  let affects = (Array.isArray(d.affects) ? d.affects : []).filter((a) => AFFECTS.includes(a));\n  if (!affects.length || affects.includes('all')) affects = ['all'];\n  const p = {\n    title: clean(d.title).slice(0, 90),\n    description: clean(d.description).slice(0, 200),\n    body: clean(d.body).replace(/^#\\s.*\\n+/, ''), // the page shows the title already\n    title_ar: clean(d.title_ar).slice(0, 120),\n    description_ar: clean(d.description_ar).slice(0, 200),\n    body_ar: clean(d.body_ar).replace(/^#\\s.*\\n+/, ''),\n    affects: [...new Set(affects)],\n  };\n  if (!p.title || !p.description || p.body.length < 400) throw new Error('The post is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  if (!p.title_ar || !p.description_ar || p.body_ar.length < 300) throw new Error('The Arabic version is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  return p;\n};\n/** One language's Markdown file, as src/content/news/ expects it. */\nconst postFile = (p, lang, date, source) => '---\\n' +\n  'title: ' + JSON.stringify(lang === 'ar' ? p.title_ar : p.title) + '\\n' +\n  'description: ' + JSON.stringify(lang === 'ar' ? p.description_ar : p.description) + '\\n' +\n  'date: ' + date + '\\n' +\n  (source ? 'source: ' + JSON.stringify(source) + '\\n' : '') +\n  'affects: ' + JSON.stringify(p.affects) + '\\n' +\n  'made_with: [\"n8n\", \"ai\"]\\n' +\n  '---\\n\\n' + (lang === 'ar' ? p.body_ar : p.body) + '\\n';\n/** The front matter and body of a stored file, back into the post's fields. */\nconst readFile = (md) => {\n  const m = String(md ?? '').match(/^---\\n([\\s\\S]*?)\\n---\\n\\n?([\\s\\S]*)$/);\n  const fm = Object.fromEntries((m?.[1] ?? '').split('\\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));\n  const val = (k) => { try { return JSON.parse(fm[k]); } catch (e) { return fm[k]; } };\n  return { title: val('title'), description: val('description'), date: fm.date, source: val('source') ?? null, affects: val('affects'), body: (m?.[2] ?? '').trim() };\n};\nconst b64 = (t) => Buffer.from(t, 'utf8').toString('base64');\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst checksIn = (t) => (String(t).match(/\\[CHECK:[^\\]]*\\]/g) ?? []).length;\n/** The preview of a branch on Cloudflare Pages (branch names here are already valid preview aliases). */\nconst previews = (s, branch, name) => {\n  const base = 'https://' + branch + '.' + s.pages_project + '.pages.dev';\n  return '👀 Preview (ready about a minute after each change): <a href=\"' + base + '/news/' + name + '/\">English</a> | <a href=\"' + base + '/ar/news/' + name + '/\">العربية</a>';\n};\n\nconst s = $('Settings').first().json;\nconst d = $('Draft for chat').first().json;\nconst a = answerJson($json, 'answer');\nconst reply = clean(a.reply).slice(0, 3000) || 'Done.';\nconst msg = $('Read Telegram').first().json.text;\nconst out = { draft_id: Number(d.id), reply, changed: a.changed === true, messages: JSON.stringify([{ role: 'editor', text: msg }, { role: 'writer', text: reply }]) };\nlet p = null;\nif (out.changed) {\n  try { p = postParts(a); } catch (e) {\n    out.changed = false;\n    out.reply += ' (I could not apply the change: my new version was incomplete. Please ask again.)';\n  }\n}\nif (out.changed) {\n  const old = readFile(d.md_en);\n  out.md = postFile(p, 'en', old.date, old.source);\n  out.md_ar = postFile(p, 'ar', old.date, old.source);\n  out.content = b64(out.md);\n  out.content_ar = b64(out.md_ar);\n  out.title = p.title;\n  out.checks = checksIn(p.body);\n}\nout.path = s.news_path + '/' + d.name + '.md';\nout.path_ar = s.news_path + '/ar/' + d.name + '.md';\nreturn [{ json: out }];\n"
       },
-      "id": "69ff1f5e-1941-4ea5-8b22-46f81c17412a",
+      "id": "622afc0f-d42c-4daa-aafc-40a6d80ac23e",
       "name": "Chat result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1721,7 +1721,7 @@
           },
           "conditions": [
             {
-              "id": "8e6562ba-5858-4edd-820a-501b09f4e290",
+              "id": "4f99c429-4996-4b28-ab53-942477ce42ee",
               "leftValue": "={{ $json.changed }}",
               "rightValue": "",
               "operator": {
@@ -1735,7 +1735,7 @@
         },
         "options": {}
       },
-      "id": "a43ff960-6574-4e34-bb7b-3024e5714563",
+      "id": "41b4f148-5fe8-4b03-b290-e06529ec69ab",
       "name": "Changed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1770,7 +1770,7 @@
           "timeout": 30000
         }
       },
-      "id": "425293e8-c831-4112-ad2d-d303f01293f1",
+      "id": "c4280681-0c89-4fc2-b0e7-ff3178eda5d9",
       "name": "Update post file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1805,7 +1805,7 @@
           "timeout": 30000
         }
       },
-      "id": "6cd94ae5-0ee7-4669-b71b-c03003d1487c",
+      "id": "c85bbd3d-eeb8-4a0c-a289-7d5bd3443d43",
       "name": "Update Arabic file",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1822,7 +1822,7 @@
           "queryReplacement": "={{ [$('Chat result').first().json.draft_id, $('Chat result').first().json.messages, $('Chat result').first().json.changed ? $('Chat result').first().json.title : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md_ar : null, $('Update post file').isExecuted ? $('Update post file').first().json.content.sha : null, $('Update Arabic file').isExecuted ? $('Update Arabic file').first().json.content.sha : null] }}"
         }
       },
-      "id": "c1c13578-f30a-41e7-a75c-d30dc1be0cc1",
+      "id": "593a2b09-51c7-4cce-8099-be65afbdfa49",
       "name": "Save chat",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -1836,7 +1836,7 @@
       "parameters": {
         "jsCode": "// The model's reply in Telegram, with the previews when the post changed, and the buttons (in the Telegram node).\n\n// Gemini puts the answer in candidates, OpenRouter (the fallback) in choices.\nconst answerJson = (r, what) => {\n  const raw = r.candidates ? (r.candidates[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')\n    : r.choices?.[0]?.message?.content ?? '';\n  const text = String(raw).replace(/^\\s*\\u0060\\u0060\\u0060(json)?|\\u0060\\u0060\\u0060\\s*$/g, '').trim();\n  if (!text) throw new Error('The model gave no ' + what + ': ' + JSON.stringify(r).slice(0, 300));\n  try { return JSON.parse(text); } catch (e) { throw new Error('The ' + what + ' is not JSON: ' + text.slice(0, 300)); }\n};\n// House style: no em or en dashes.\nconst clean = (t) => String(t ?? '').replace(/\\s*[\\u2014\\u2013]\\s*/g, ', ').trim();\n/** The post's fields, checked. Throws if a part is missing, so a broken draft never reaches GitHub. */\nconst postParts = (d) => {\n  const AFFECTS = ['shops', 'gas_stations', 'garages', 'distributors', 'all'];\n  let affects = (Array.isArray(d.affects) ? d.affects : []).filter((a) => AFFECTS.includes(a));\n  if (!affects.length || affects.includes('all')) affects = ['all'];\n  const p = {\n    title: clean(d.title).slice(0, 90),\n    description: clean(d.description).slice(0, 200),\n    body: clean(d.body).replace(/^#\\s.*\\n+/, ''), // the page shows the title already\n    title_ar: clean(d.title_ar).slice(0, 120),\n    description_ar: clean(d.description_ar).slice(0, 200),\n    body_ar: clean(d.body_ar).replace(/^#\\s.*\\n+/, ''),\n    affects: [...new Set(affects)],\n  };\n  if (!p.title || !p.description || p.body.length < 400) throw new Error('The post is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  if (!p.title_ar || !p.description_ar || p.body_ar.length < 300) throw new Error('The Arabic version is incomplete: ' + JSON.stringify(d).slice(0, 300));\n  return p;\n};\n/** One language's Markdown file, as src/content/news/ expects it. */\nconst postFile = (p, lang, date, source) => '---\\n' +\n  'title: ' + JSON.stringify(lang === 'ar' ? p.title_ar : p.title) + '\\n' +\n  'description: ' + JSON.stringify(lang === 'ar' ? p.description_ar : p.description) + '\\n' +\n  'date: ' + date + '\\n' +\n  (source ? 'source: ' + JSON.stringify(source) + '\\n' : '') +\n  'affects: ' + JSON.stringify(p.affects) + '\\n' +\n  'made_with: [\"n8n\", \"ai\"]\\n' +\n  '---\\n\\n' + (lang === 'ar' ? p.body_ar : p.body) + '\\n';\n/** The front matter and body of a stored file, back into the post's fields. */\nconst readFile = (md) => {\n  const m = String(md ?? '').match(/^---\\n([\\s\\S]*?)\\n---\\n\\n?([\\s\\S]*)$/);\n  const fm = Object.fromEntries((m?.[1] ?? '').split('\\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));\n  const val = (k) => { try { return JSON.parse(fm[k]); } catch (e) { return fm[k]; } };\n  return { title: val('title'), description: val('description'), date: fm.date, source: val('source') ?? null, affects: val('affects'), body: (m?.[2] ?? '').trim() };\n};\nconst b64 = (t) => Buffer.from(t, 'utf8').toString('base64');\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst checksIn = (t) => (String(t).match(/\\[CHECK:[^\\]]*\\]/g) ?? []).length;\n/** The preview of a branch on Cloudflare Pages (branch names here are already valid preview aliases). */\nconst previews = (s, branch, name) => {\n  const base = 'https://' + branch + '.' + s.pages_project + '.pages.dev';\n  return '👀 Preview (ready about a minute after each change): <a href=\"' + base + '/news/' + name + '/\">English</a> | <a href=\"' + base + '/ar/news/' + name + '/\">العربية</a>';\n};\n\nconst s = $('Settings').first().json;\nconst d = $('Draft for chat').first().json;\nconst r = $('Chat result').first().json;\nconst text = esc(r.reply) + (r.changed\n  ? '\\n\\n✏️ <b>Draft updated</b>' + (r.checks ? ' · ' + r.checks + ' fact(s) marked [CHECK]' : '') + '\\n' + previews(s, d.branch, d.name)\n  : '');\nreturn [{ json: { text: text.slice(0, 4000), draft_id: r.draft_id } }];\n"
       },
-      "id": "4eb0f851-77b4-4666-93e4-3d4cba36889e",
+      "id": "cfdb5831-aca1-46f6-9f86-f9e7ebc6b01b",
       "name": "Chat reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1849,7 +1849,7 @@
       "parameters": {
         "jsCode": "return [{ json: { text: 'I write the news posts for the website.\\n\\n' +\n  '1. On Mondays I send post ideas: tap ✍️ under one and I write a draft.\\n' +\n  '2. Reply to the draft to ask about it or change it, as often as you like.\\n' +\n  '3. Tap ✅ Publish when it is right, or ❌ Skip.' } }];\n"
       },
-      "id": "5a1fdc24-4c52-405b-8404-8d265b509bda",
+      "id": "380894aa-48ed-4974-96a8-4005e1321176",
       "name": "Help text",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1868,7 +1868,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "88753f7c-c6d9-4c71-87db-b418d838b8d4",
+      "id": "97cc6ba1-6e92-4fca-8023-2adfc74f06a6",
       "name": "Telegram reply",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,

@@ -121,7 +121,7 @@ return [{ json: {
     [880, 0],
     {
       method: 'POST',
-      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent',
       authentication: 'genericCredentialType',
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
@@ -176,7 +176,7 @@ if (!text) throw new Error(\`\${gemini ? 'Gemini' : 'Fallback model'} returned n
 return [{ json: {
   intake: JSON.parse(text),
   contact_id: $('Read transcript').first().json.contact_id,
-  model: gemini ? 'gemini-flash-latest' : r.model ?? 'unknown',
+  model: gemini ? 'gemini-3.6-flash' : r.model ?? 'unknown',
   tokens: r.usageMetadata?.totalTokenCount ?? r.usage?.total_tokens ?? null,
 } }];
 `),

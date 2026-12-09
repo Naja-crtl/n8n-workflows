@@ -136,8 +136,9 @@ return [{
     pages_project: 'nb-systems-site', // Cloudflare Pages project: draft previews at https://<branch>.<project>.pages.dev
 
     // A fixed model, not the 'gemini-flash-latest' alias: in Dec 2026 the alias pointed to Gemini 3.8 Flash, which
-    // answered 503 "high demand" most of the time on the free tier.
-    gemini_model: 'gemini-3.5-flash',
+    // answered 503 "high demand" most of the time on the free tier. 3.6 Flash is Stable with a free tier;
+    // if it gets busy too, 'gemini-3.5-flash-lite' has a higher daily limit (writes a little less well).
+    gemini_model: 'gemini-3.6-flash',
     // Used only when Gemini still fails after 3 tries. Free models that support JSON output, tried in order.
     openrouter_models: ['nvidia/nemotron-3.5-super-vl:free', 'inclusionai/ling-3.2-flash:free', 'baidu/ernie-5.5-flash-preview:free'],
   },

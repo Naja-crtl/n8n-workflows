@@ -82,5 +82,5 @@ Affects: all · Source: bleepingcomputer.com · 1 fact(s) marked [CHECK]
 - LinkedIn needs the profile connected in the marketing dashboard (Settings, Connect LinkedIn). If the token has expired, the Worker emails you and the post waits there for a retry.
 - Nothing is published without your ✅ (or a merge on GitHub). Every change is a commit on the pull request, so it can be reviewed or undone.
 - To follow something new (Laravel, Render, Cloudflare...), add a feed in Settings and its area in `areas`.
-- `gemini_model` is a fixed model on purpose: in December 2026 the `gemini-flash-latest` alias pointed to a model that answered 503 most of the time on the free tier.
+- `gemini_model` is a fixed model on purpose: in December 2026 the `gemini-flash-latest` alias pointed to a model that answered 503 most of the time on the free tier. It is `gemini-3.6-flash` (Stable, free tier); `gemini-3.5-flash-lite` is the next choice.
 - `news.items` grows by about 70 rows a day. Nothing deletes old rows yet. Add a cleanup if the table ever gets big.
