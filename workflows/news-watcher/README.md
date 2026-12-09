@@ -80,6 +80,7 @@ Affects: all · Source: bleepingcomputer.com · 1 fact(s) marked [CHECK]
 
 - The model sees the headline (and the first lines for RSS feeds like .NET and n8n releases), not the full article, in the draft and in the chat. It says so when asked for details. Check the source before acting on an alert or publishing.
 - LinkedIn needs the profile connected in the marketing dashboard (Settings, Connect LinkedIn). If the token has expired, the Worker emails you and the post waits there for a retry.
+- Every draft records the AI models that wrote it in `news.drafts.models` (Gemini's `modelVersion`, or the OpenRouter model that answered); a chat rewrite by another model adds it to the list, and each chat answer in `news.drafts.messages` has its model. It is for you only: never in the post files or on the site. The Telegram draft and the pull request show it, and each chat answer ends with the model that gave it.
 - Nothing is published without your ✅ (or a merge on GitHub). Every change is a commit on the pull request, so it can be reviewed or undone.
 - To follow something new (Laravel, Render, Cloudflare...), add a feed in Settings and its area in `areas`.
 - `gemini_model` is a fixed model on purpose: in December 2026 the `gemini-flash-latest` alias pointed to a model that answered 503 most of the time on the free tier. It is `gemini-3.6-flash` (Stable, free tier); `gemini-3.5-flash-lite` is the next choice.

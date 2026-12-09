@@ -301,6 +301,8 @@ const answerJson = (r, what) => {
   if (!text) throw new Error('The model gave no ' + what + ': ' + JSON.stringify(r).slice(0, 300));
   try { return JSON.parse(text); } catch (e) { throw new Error('The ' + what + ' is not JSON: ' + text.slice(0, 300)); }
 };
+// The model that answered: Gemini says it in modelVersion, OpenRouter in model (without the ":free" suffix).
+const modelOf = (r) => String(r.modelVersion ?? r.model ?? 'unknown').replace(/:free$/, '');
 // House style: no em or en dashes.
 const clean = (t) => String(t ?? '').replace(/\\s*[\\u2014\\u2013]\\s*/g, ', ').trim();
 /** The post's fields, checked. Throws if a part is missing, so a broken draft never reaches GitHub. */
@@ -381,6 +383,7 @@ const name = date + '-' + (slug || 'post');
 const branch = 'news-' + now.toFormat('yyyyMMdd') + '-' + Math.random().toString(36).slice(2, 6);
 const url = s.site_url + '/news/' + name + '/';
 const source = pick.kind === 'news' ? pick.brief.url : null;
+const models = [modelOf($json)];
 const md = postFile(p, 'en', date, source);
 const md_ar = postFile(p, 'ar', date, source);
 const checks = checksIn(p.body);
@@ -392,6 +395,7 @@ const pr_body = [
   '',
   '- ' + (checks ? checks + ' fact(s) marked [CHECK: ...] to verify against the source' : 'No [CHECK] notes, still read it once for facts'),
   '- Tags: ' + p.affects.join(', '),
+  '- Written by: ' + models.join(', '),
   '- Live after publishing: ' + url + ' and ' + s.site_url + '/ar/news/' + name + '/',
   '',
   'LinkedIn post (goes out on your profile when you publish, with the link as the first comment):',
@@ -401,7 +405,7 @@ const pr_body = [
   '\\u0060\\u0060\\u0060',
 ].join('\\n');
 return [{ json: {
-  name, title: p.title, url, branch, affects: p.affects, source, checks, linkedin, md, md_ar,
+  name, title: p.title, url, branch, affects: p.affects, source, checks, linkedin, md, md_ar, models,
   path: s.news_path + '/' + name + '.md',
   content: b64(md),
   path_ar: s.news_path + '/ar/' + name + '.md',
@@ -421,6 +425,7 @@ const f = $('Post file').first().json;
 const host = f.source ? new URL(f.source).hostname.replace(/^www\\./, '') : 'NB-Systems';
 const text = '✍️ <b>New post draft</b>: ' + esc(f.title) + '\\n' +
   'Affects: ' + esc(f.affects.join(', ')) + ' · Source: ' + esc(host) + (f.checks ? ' · <b>' + f.checks + ' fact(s) marked [CHECK]</b>' : '') + '\\n\\n' +
+  'Written by: ' + esc(f.models.join(', ')) + '\\n\\n' +
   previews(s, f.branch, f.name) + '\\n\\n' +
   '💬 Reply to this message to ask about the post or to change it.';
 return [{ json: { text, draft_id: Number($json.id) } }];
@@ -551,7 +556,8 @@ const d = $('Draft for chat').first().json;
 const a = answerJson($json, 'answer');
 const reply = clean(a.reply).slice(0, 3000) || 'Done.';
 const msg = $('Read Telegram').first().json.text;
-const out = { draft_id: Number(d.id), reply, changed: a.changed === true, messages: JSON.stringify([{ role: 'editor', text: msg }, { role: 'writer', text: reply }]) };
+const model = modelOf($json);
+const out = { draft_id: Number(d.id), reply, model, changed: a.changed === true, messages: JSON.stringify([{ role: 'editor', text: msg }, { role: 'writer', text: reply, model }]) };
 let p = null;
 if (out.changed) {
   try { p = postParts(a); } catch (e) {
@@ -561,6 +567,7 @@ if (out.changed) {
 }
 if (out.changed) {
   const old = readFile(d.md_en);
+  out.models = JSON.stringify([...new Set([...(d.models ?? []), model])]); // every model that wrote a version (news.drafts.models)
   out.md = postFile(p, 'en', old.date, old.source);
   out.md_ar = postFile(p, 'ar', old.date, old.source);
   out.content = b64(out.md);
@@ -579,7 +586,7 @@ ${POST_LIB}
 const s = $('Settings').first().json;
 const d = $('Draft for chat').first().json;
 const r = $('Chat result').first().json;
-const text = esc(r.reply) + (r.changed
+const text = esc(r.reply) + '\\n<i>' + esc(r.model) + '</i>' + (r.changed
   ? '\\n\\n✏️ <b>Draft updated</b>' + (r.checks ? ' · ' + r.checks + ' fact(s) marked [CHECK]' : '') + '\\n' + previews(s, d.branch, d.name)
   : '');
 return [{ json: { text: text.slice(0, 4000), draft_id: r.draft_id } }];
@@ -633,7 +640,7 @@ const switchOn = (name, position, value, keys) =>
     },
     options: {},
   });
-const DRAFT_COLS = 'd.id, d.topic, d.item_id, d.title, d.pr_number, d.branch, d.name, d.md_en, d.md_ar, d.sha_en, d.sha_ar, d.linkedin, d.status, d.messages, d.tg_message_id';
+const DRAFT_COLS = 'd.id, d.topic, d.item_id, d.title, d.pr_number, d.branch, d.name, d.md_en, d.md_ar, d.sha_en, d.sha_ar, d.linkedin, d.status, d.messages, d.tg_message_id, d.models';
 
 const nodes = [
   node('Setup note', 'n8n-nodes-base.stickyNote', 1, [-460, -420], {
@@ -739,10 +746,10 @@ const nodes = [
   github('Open pull request', [3520, 800], 'POST', "'/pulls'",
     "{ title: $('Post file').first().json.pr_title, body: $('Post file').first().json.pr_body, head: $('Post file').first().json.branch, base: $('Settings').first().json.github_base }"),
   pg('Record draft', [3740, 800],
-    'WITH d AS (\n  INSERT INTO news.drafts (topic, item_id, title, pr_url, pr_number, branch, name, md_en, md_ar, sha_en, sha_ar, linkedin)\n' +
-    '  VALUES ($1, NULLIF($2::bigint, 0), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n  RETURNING id, item_id\n),\n' +
+    'WITH d AS (\n  INSERT INTO news.drafts (topic, item_id, title, pr_url, pr_number, branch, name, md_en, md_ar, sha_en, sha_ar, linkedin, models)\n' +
+    '  VALUES ($1, NULLIF($2::bigint, 0), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)\n  RETURNING id, item_id\n),\n' +
     'u AS (UPDATE news.items SET used_in_post = now() WHERE id = (SELECT item_id FROM d))\nSELECT id FROM d;',
-    "={{ [$('Post file').first().json.topic, $('Post file').first().json.item_id, $('Post file').first().json.title, $json.html_url, $json.number, $('Post file').first().json.branch, $('Post file').first().json.name, $('Post file').first().json.md, $('Post file').first().json.md_ar, $('Add post file').first().json.content.sha, $('Add Arabic file').first().json.content.sha, $('Post file').first().json.linkedin] }}"),
+    "={{ [$('Post file').first().json.topic, $('Post file').first().json.item_id, $('Post file').first().json.title, $json.html_url, $json.number, $('Post file').first().json.branch, $('Post file').first().json.name, $('Post file').first().json.md, $('Post file').first().json.md_ar, $('Add post file').first().json.content.sha, $('Add Arabic file').first().json.content.sha, $('Post file').first().json.linkedin, JSON.stringify($('Post file').first().json.models)] }}"),
   code('Draft message', [3960, 800], DRAFT_MESSAGE),
   tgSend('Telegram draft', [4180, 1000], draftButtons),
   // Replies to this message go to this draft.
@@ -798,8 +805,8 @@ const nodes = [
   github('Update Arabic file', [2640, 1420], 'PUT', "'/contents/' + $('Chat result').first().json.path_ar",
     "{ message: 'News draft (Arabic): changes from the chat', content: $('Chat result').first().json.content_ar, sha: $('Draft for chat').first().json.sha_ar, branch: $('Draft for chat').first().json.branch }"),
   pg('Save chat', [2860, 1500],
-    'UPDATE news.drafts SET messages = messages || $2::jsonb,\n  title = COALESCE($3, title), md_en = COALESCE($4, md_en), md_ar = COALESCE($5, md_ar), sha_en = COALESCE($6, sha_en), sha_ar = COALESCE($7, sha_ar)\nWHERE id = $1;',
-    "={{ [$('Chat result').first().json.draft_id, $('Chat result').first().json.messages, $('Chat result').first().json.changed ? $('Chat result').first().json.title : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md_ar : null, $('Update post file').isExecuted ? $('Update post file').first().json.content.sha : null, $('Update Arabic file').isExecuted ? $('Update Arabic file').first().json.content.sha : null] }}",
+    'UPDATE news.drafts SET messages = messages || $2::jsonb,\n  title = COALESCE($3, title), md_en = COALESCE($4, md_en), md_ar = COALESCE($5, md_ar), sha_en = COALESCE($6, sha_en), sha_ar = COALESCE($7, sha_ar), models = COALESCE($8::jsonb, models)\nWHERE id = $1;',
+    "={{ [$('Chat result').first().json.draft_id, $('Chat result').first().json.messages, $('Chat result').first().json.changed ? $('Chat result').first().json.title : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md : null, $('Chat result').first().json.changed ? $('Chat result').first().json.md_ar : null, $('Update post file').isExecuted ? $('Update post file').first().json.content.sha : null, $('Update Arabic file').isExecuted ? $('Update Arabic file').first().json.content.sha : null, $('Chat result').first().json.changed ? $('Chat result').first().json.models : null] }}",
     { alwaysOutputData: true }),
   code('Chat reply', [3080, 1500], CHAT_REPLY),
 

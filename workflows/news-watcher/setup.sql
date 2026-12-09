@@ -45,7 +45,8 @@ alter table news.drafts
   add column if not exists linkedin      text,
   add column if not exists status        text not null default 'open',
   add column if not exists messages      jsonb not null default '[]'::jsonb, -- the chat: [{role: editor|writer, text}]
-  add column if not exists tg_message_id bigint;         -- the Telegram message replies are matched to
+  add column if not exists tg_message_id bigint,         -- the Telegram message replies are matched to
+  add column if not exists models        jsonb not null default '[]'::jsonb; -- the AI models that wrote it (first draft, then chat rewrites); for us only
 alter table news.drafts drop constraint if exists drafts_topic_key;
 alter table news.drafts drop constraint if exists drafts_status_check;
 alter table news.drafts add constraint drafts_status_check check (status in ('open', 'published', 'skipped'));

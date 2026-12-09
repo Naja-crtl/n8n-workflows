@@ -16,7 +16,7 @@ const run = (js, { nodes = {}, input = [], json = {} } = {}) => {
   const now = { toFormat: (f) => (f === 'yyyyMMdd' ? '20261214' : '2026-12-14') };
   return fn.call({ helpers }, $, { all: () => input }, json, { now: () => now }, Buffer);
 };
-const gem = (obj) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] });
+const gem = (obj) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }], modelVersion: 'gemini-3.6-flash' });
 const settings = (await run(src.SETTINGS))[0];
 const S = { Settings: [settings] };
 settings.json.telegram_owner_id = '42';
@@ -89,6 +89,8 @@ assert.equal(file.path_ar, 'src/content/news/ar/2026-12-14-dollar-rate-and-your-
 assert.match(file.branch, /^news-20261214-[a-z0-9]{4}$/);
 assert.ok(file.branch.length <= 28);
 assert.match(Buffer.from(file.content, 'base64').toString(), /^---\ntitle: "The dollar rate, and your prices"\ndescription: "What it means."\ndate: 2026-12-14\nsource: "https:\/\/n\/7"\naffects: \["shops"\]\nmade_with: \["n8n", "ai"\]\n---\n\n## What changed/);
+assert.deepEqual(file.models, ['gemini-3.6-flash']);
+assert.ok(!/models/.test(file.md + file.md_ar)); // in the database only, never in the public files
 assert.match(Buffer.from(file.content_ar, 'base64').toString(), /^---\ntitle: "سعر الدولار وأسعارك"\n.*---\n\n## ما الذي تغيّر/s);
 assert.ok(!/[—–]/.test(file.md + file.md_ar));
 assert.equal(file.checks, 1);
@@ -96,7 +98,8 @@ assert.equal(file.linkedin, 'We wrote this.\nThe full post is in the first comme
 const msg = (await run(src.DRAFT_MESSAGE, { nodes: { ...S, 'Post file': [{ json: file }] }, json: { id: '12' } }))[0].json;
 assert.equal(msg.draft_id, 12);
 assert.match(msg.text, new RegExp(`https://${file.branch}\\.nb-systems-site\\.pages\\.dev/news/2026-12-14-dollar-rate-and-your-prices/.*/ar/news/`));
-assert.match(msg.text, /Source: n · <b>1 fact/);
+assert.match(msg.text, /Source: n · <b>1 fact.*Written by: gemini-3\.6-flash/s);
+assert.match(file.pr_body, /Written by: gemini-3\.6-flash/);
 
 // Publish and skip: only open drafts.
 const read = (action) => [{ json: { action, arg: '12' } }];
@@ -119,7 +122,7 @@ pub = (await run(src.PUBLISHED_TEXT, { nodes: pubNodes({ error: { message: '401 
 assert.match(pub.text, /LinkedIn post failed: 401 - unauthorized.*L &lt;x&gt;/s);
 
 // Chat: the prompt carries the draft, the news and the history; a change rewrites both files, same date and source.
-const stored = { id: 12, name: file.name, branch: file.branch, md_en: file.md, md_ar: file.md_ar, sha_en: 'a', sha_ar: 'b',
+const stored = { id: 12, models: ['gemini-3.6-flash'], name: file.name, branch: file.branch, md_en: file.md, md_ar: file.md_ar, sha_en: 'a', sha_ar: 'b',
   messages: [{ role: 'editor', text: 'Why guest Wi-Fi?' }, { role: 'writer', text: 'Because...' }], item_title: 'Windows <update>', item_url: 'https://n/7', item_why: 'w', item_summary: '' };
 const chatPrompt = (await run(src.CHAT_PROMPT, { nodes: { 'Read Telegram': [{ json: chatAction }] }, json: stored }))[0].json;
 assert.match(chatPrompt.prompt, /Windows <update>.*English file:\n---\ntitle.*Arabic file:.*Editor: Why guest Wi-Fi\?\nYou: Because.*The editor now says: Make it shorter/s);
@@ -129,7 +132,13 @@ assert.equal(changed.changed, true);
 assert.equal(changed.reply, 'Shortened it, and kept the tags.');
 assert.match(changed.md, /^---\ntitle: "Shorter title"\n.*date: 2026-12-14\nsource: "https:\/\/n\/7"\n/s);
 assert.equal(changed.path, `src/content/news/${file.name}.md`);
-assert.deepEqual(JSON.parse(changed.messages).map((m) => m.role), ['editor', 'writer']);
+assert.deepEqual(JSON.parse(changed.messages).map((m) => [m.role, m.model]), [['editor', undefined], ['writer', 'gemini-3.6-flash']]);
+assert.equal(changed.models, '["gemini-3.6-flash"]');
+// A rewrite by the OpenRouter fallback adds its model to the list.
+const orChange = { choices: [{ message: { content: JSON.stringify({ reply: 'Ok.', changed: true, ...draft }) } }], model: 'nvidia/nemotron-3.5-super-vl:free' };
+const byFallback = (await run(src.CHAT_RESULT, { nodes: nodesChat, json: orChange }))[0].json;
+assert.deepEqual(JSON.parse(byFallback.models), ['gemini-3.6-flash', 'nvidia/nemotron-3.5-super-vl']);
+assert.ok(!/models/.test(byFallback.md));
 const answered = (await run(src.CHAT_RESULT, { nodes: nodesChat, json: gem({ reply: 'Because customers share the network.', changed: false }) }))[0].json;
 assert.equal(answered.changed, false);
 assert.equal(answered.md, undefined);
@@ -137,10 +146,10 @@ const broken = (await run(src.CHAT_RESULT, { nodes: nodesChat, json: gem({ reply
 assert.equal(broken.changed, false);
 assert.match(broken.reply, /could not apply the change/);
 const reply = (await run(src.CHAT_REPLY, { nodes: { ...nodesChat, 'Chat result': [{ json: changed }] } }))[0].json;
-assert.match(reply.text, /Draft updated.*1 fact.*pages\.dev/s);
+assert.match(reply.text, /<i>gemini-3\.6-flash<\/i>.*Draft updated.*1 fact.*pages\.dev/s);
 assert.equal(reply.draft_id, 12);
 const plain = (await run(src.CHAT_REPLY, { nodes: { ...nodesChat, 'Chat result': [{ json: answered }] } }))[0].json;
-assert.equal(plain.text, 'Because customers share the network.');
+assert.equal(plain.text, 'Because customers share the network.\n<i>gemini-3.6-flash</i>');
 
 if (process.argv.includes('--live')) {
   const live = await run(src.FETCH_FEEDS, { nodes: S });
