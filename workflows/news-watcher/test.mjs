@@ -11,7 +11,8 @@ for (const [name, js] of Object.entries(src)) {
 
 const run = (js, { nodes = {}, input = [], json = {} } = {}) => {
   const $ = (name) => ({ first: () => nodes[name][0], all: () => nodes[name], isExecuted: name in nodes });
-  const fn = new Function('$', '$input', '$json', 'DateTime', 'Buffer', `return (async () => {${js}})();`);
+  // n8n's Code node sandbox has no URL, fetch or process: the undefined parameters hide Node's, so using one fails here too.
+  const fn = new Function('$', '$input', '$json', 'DateTime', 'Buffer', 'URL', 'URLSearchParams', 'fetch', 'process', `return (async () => {${js}})();`);
   const helpers = { httpRequest: async ({ url }) => (await fetch(url)).text() };
   const now = { toFormat: (f) => (f === 'yyyyMMdd' ? '20261214' : '2026-12-14') };
   return fn.call({ helpers }, $, { all: () => input }, json, { now: () => now }, Buffer);
@@ -84,12 +85,17 @@ assert.equal(pick.topic, settings.json.evergreen[1]);
 pick = (await run(src.PICK_TOPIC, { nodes: { ...S, "Week's news": week, 'Past topics': [{ json: {} }] } }))[0].json;
 assert.equal(pick.topic, 'news:7'); // the auto pick skips the 10/10 item: not for clients
 
+// No topic, or the topic already reserved by another tap.
+assert.match((await run(src.NO_TOPIC_TEXT, { json: { reason: 'Nothing left.' } }))[0].json.text, /^⚠️ Nothing left\./);
+assert.match((await run(src.NO_TOPIC_TEXT, { json: {} }))[0].json.text, /already being written/);
+
 // The draft: both files, a branch that works as a Cloudflare preview alias, the message with previews.
 const body = '## What changed\n\nThe rate is [CHECK: 89,500] today — so prices move.\n\n' + 'More text. '.repeat(50);
 const bodyAr = '## ما الذي تغيّر\n\n' + 'نص. '.repeat(80);
 const draft = { slug: 'dollar-rate-and-your-prices', title: 'The dollar rate — and your prices', description: 'What it means.', body,
   title_ar: 'سعر الدولار وأسعارك', description_ar: 'ماذا يعني ذلك.', body_ar: bodyAr, linkedin: 'We wrote this.\nThe full post is in the first comment.', affects: ['shops', 'aliens', 'shops'] };
-const postPrompt = (await run(src.POST_PROMPT, { nodes: S, json: pick }))[0].json;
+const postPrompt = (await run(src.POST_PROMPT, { nodes: { ...S, 'Pick topic': [{ json: pick }] }, json: { id: 3 } }))[0].json; // $json is the reservation row
+assert.equal(postPrompt.topic, 'news:7');
 assert.match(postPrompt.prompt, /Windows <update>.*sum.*Arabic version/s);
 const file = (await run(src.POST_FILE, { nodes: { ...S, 'Pick topic': [{ json: pick }] }, json: gem(draft) }))[0].json;
 assert.equal(file.path, 'src/content/news/2026-12-14-dollar-rate-and-your-prices.md');
@@ -103,8 +109,9 @@ assert.match(Buffer.from(file.content_ar, 'base64').toString(), /^---\ntitle: "�
 assert.ok(!/[—–]/.test(file.md + file.md_ar));
 assert.equal(file.checks, 1);
 assert.equal(file.linkedin, 'We wrote this.\nThe full post is in the first comment.'); // the Worker adds the link as the first comment
-const msg = (await run(src.DRAFT_MESSAGE, { nodes: { ...S, 'Post file': [{ json: file }] }, json: { id: '12' } }))[0].json;
-assert.equal(msg.draft_id, 12);
+const msg = (await run(src.DRAFT_MESSAGE, { nodes: { ...S, 'Post file': [{ json: file }], 'Record draft': [{ json: { id: '12' } }] }, json: { ok: true, result: { message_id: 9 } } }))[0].json;
+assert.equal(msg.draft_id, 12); // even right after a Telegram node
+await assert.rejects(run(src.DRAFT_MESSAGE, { nodes: { ...S, 'Post file': [{ json: file }], 'Record draft': [{ json: {} }] } }), /saved no row/);
 assert.match(msg.text, new RegExp(`https://${file.branch}\\.nb-systems-site\\.pages\\.dev/news/2026-12-14-dollar-rate-and-your-prices/.*/ar/news/`));
 assert.match(msg.text, /Source: n · <b>1 fact.*Written by: gemini-3\.6-flash/s);
 assert.match(file.pr_body, /Written by: gemini-3\.6-flash/);
@@ -158,6 +165,17 @@ assert.match(reply.text, /<i>gemini-3\.6-flash<\/i>.*Draft updated.*1 fact.*page
 assert.equal(reply.draft_id, 12);
 const plain = (await run(src.CHAT_REPLY, { nodes: { ...nodesChat, 'Chat result': [{ json: answered }] } }))[0].json;
 assert.equal(plain.text, 'Because customers share the network.\n<i>gemini-3.6-flash</i>');
+
+// The whole post in Telegram: both languages, no Markdown left, split under the limit, nothing sent when the chat changed nothing.
+const full = await run(src.FULL_POST, { nodes: { 'Post file': [{ json: file }] } });
+assert.equal(full.length, 2);
+assert.match(full[0].json.text, /^🇬🇧 <b>The dollar rate, and your prices<\/b>\n<i>What it means\.<\/i>\n\n<b>What changed<\/b>\n\nThe rate is ⚠️ <b>\[CHECK: 89,500\]<\/b>/);
+assert.match(full[1].json.text, /^🇱🇧 <b>سعر الدولار وأسعارك/);
+const longMd = '---\ntitle: "T"\ndescription: "D"\n---\n\n## H\n\n* a **b** <c>\n* [l](https://x.y/z)\n\n' + ('Word '.repeat(60) + '\n\n').repeat(30);
+const parts = await run(src.FULL_POST, { nodes: { 'Chat result': [{ json: { changed: true, md: longMd, md_ar: file.md_ar } }] } });
+assert.ok(parts.length >= 4 && parts.every((x) => x.json.text.length <= 4096));
+assert.match(parts[0].json.text, /• a <b>b<\/b> &lt;c&gt;\n• <a href="https:\/\/x\.y\/z">l<\/a>/);
+assert.deepEqual(await run(src.FULL_POST, { nodes: { 'Chat result': [{ json: { changed: false } }] } }), []);
 
 if (process.argv.includes('--live')) {
   const live = await run(src.FETCH_FEEDS, { nodes: S });

@@ -31,7 +31,9 @@ Every trigger goes through **Settings** (feeds, areas, scores, evergreen topics,
 2. **✍️ Write this post** (`w:<item id>`, or `w:e` for the evergreen topic): **Chosen item**, **Pick topic**, then **Post prompt**, **Gemini: write post** (or its OpenRouter fallback), **Post file**: a 350 to 600 word post in the site's voice and its Arabic version. Facts the model can't be sure of are marked `[CHECK: ...]`. Em dashes are removed. Then **Get main branch**, **Create branch**, **Add post file**, **Add Arabic file**, **Open pull request** (GitHub API: branch `news-<date>-<4 letters>`), **Record draft** (`news.drafts`, with both files) and **Telegram draft**: the title, tags, source, the `[CHECK]` count, preview links for both languages (Cloudflare Pages builds every branch) and the ✅ / ❌ buttons.
 3. **A message** (a reply to a draft, or any text: it goes to the draft you replied to, else the latest open one): **Draft for chat**, **Chat prompt** (both files, the news item, the conversation so far and your message), **Gemini: chat** (or its fallback), **Chat result**. The model answers, and if you asked for a change it rewrites both languages: **Update post file**, **Update Arabic file** on the same branch, so the pull request and the preview update. **Save chat** keeps the conversation in `news.drafts.messages`; **Chat reply** answers with new preview links and the buttons.
 4. **✅ Publish** (`p:<draft id>`): **Draft**, **Check draft** (open drafts only), **Merge pull request** (squash), **Mark published**, then **LinkedIn post**, **LinkedIn image**, **Queue LinkedIn post**: the LinkedIn text goes to the marketing Worker with the fixed `linkedin_image`, LinkedIn only. The Worker posts it on its next 15-minute run (at least 5 minutes later, so within about 20 minutes) and adds the link to the post as the first comment ("Read the full post: ..."). The reply has the live links and says whether LinkedIn accepted it; if not, it includes the text to post by hand.
-5. **❌ Skip** (`s:<draft id>`): **Close pull request**, **Mark skipped** (the topic is free again).
+5. **❌ Skip** (`s:<draft id>`): **Close pull request**, **Delete branch**, **Mark skipped** (the topic is free again).
+
+The draft message comes after the **whole post in both languages** (**Full post**, **Telegram full post**); a change in the chat sends the new version in full again.
 
 Example draft message:
 
@@ -54,7 +56,7 @@ Affects: all · Source: bleepingcomputer.com · 1 fact(s) marked [CHECK]
 | Header Auth | Gemini: score, Gemini: write post, Gemini: chat | Name `x-goog-api-key`, value: a Gemini API key |
 | Header Auth | the three Fallback (OpenRouter) nodes | Name `Authorization`, value `Bearer ` + an OpenRouter key (the same credential as the Intake Agent's fallback) |
 | Header Auth | Queue LinkedIn post | Name `Authorization`, value `Bearer ` + the marketing Worker's `ADMIN_TOKEN` (the one in `Marketing/nb-marketing-worker/.env.local`) |
-| Header Auth | the GitHub nodes (Get main branch, Create branch, Add post file, Add Arabic file, Open pull request, Merge pull request, Close pull request, Update post file, Update Arabic file) | Name `Authorization`, value `Bearer <token>`. Fine-grained token for the website repo only: Contents and Pull requests, read and write |
+| Header Auth | the GitHub nodes (Get main branch, Create branch, Add post file, Add Arabic file, Open pull request, Merge pull request, Close pull request, Delete branch, Update post file, Update Arabic file) | Name `Authorization`, value `Bearer <token>`. Fine-grained token for the website repo only: Contents and Pull requests, read and write |
 
 ## Setup
 
@@ -66,6 +68,8 @@ Affects: all · Source: bleepingcomputer.com · 1 fact(s) marked [CHECK]
 6. Workflow settings: **Timezone** (Asia/Dubai), **Error workflow**: Error Alerts.
 7. Cloudflare Pages > the site's project > Settings > Builds > Branch control: preview deployments for **all non-production branches** (the default), so every draft has a preview.
 8. Run **Test news check**. Then **Publish**: the Telegram trigger only listens on a published workflow. To try the post flow, open **Monday 08:00 digest** and run it from there, then tap ✍️ under an idea.
+
+Optional: on GitHub, the website repo > Settings > General > **Automatically delete head branches**, so a published draft's branch is deleted too.
 
 ## Configuration
 

@@ -49,7 +49,7 @@ alter table news.drafts
   add column if not exists models        jsonb not null default '[]'::jsonb; -- the AI models that wrote it (first draft, then chat rewrites); for us only
 alter table news.drafts drop constraint if exists drafts_topic_key;
 alter table news.drafts drop constraint if exists drafts_status_check;
-alter table news.drafts add constraint drafts_status_check check (status in ('open', 'published', 'skipped'));
+alter table news.drafts add constraint drafts_status_check check (status in ('writing', 'open', 'published', 'skipped')); -- writing: topic reserved while the first draft is written
 create unique index if not exists drafts_topic_once on news.drafts (topic) where status <> 'skipped';
 create index if not exists drafts_open_idx on news.drafts (id desc) where status = 'open';
 

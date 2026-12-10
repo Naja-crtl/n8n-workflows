@@ -132,7 +132,7 @@ return [{
     // On ✅ Publish the LinkedIn text goes to the marketing Worker, which posts it on your LinkedIn profile with this image
     // (the next 15-minute run, at least 5 minutes later) and puts the link to the post in the first comment.
     marketing_worker_url: 'https://nb-marketing-worker.naja-dev.workers.dev',
-    linkedin_image: 'https://nb-systems.naja.live/og.jpg', // 1200x630, JPEG or PNG
+    linkedin_image: 'https://nb-systems.naja.live/og-news.jpg', // 1200x630, JPEG or PNG
     pages_project: 'nb-systems-site', // Cloudflare Pages project: draft previews at https://<branch>.<project>.pages.dev
 
     // A fixed model, not the 'gemini-flash-latest' alias: in Dec 2026 the alias pointed to Gemini 3.8 Flash, which
@@ -370,8 +370,9 @@ const previews = (s, branch, name) => {
 export const POST_PROMPT = `
 ${POST_RULES}
 const s = $('Settings').first().json;
-const b = $json.brief;
-const subject = $json.kind === 'news'
+const pick = $('Pick topic').first().json;
+const b = pick.brief;
+const subject = pick.kind === 'news'
   ? 'Explain this news to our readers: "' + b.headline + '" (' + b.source + '). Why it matters: ' + b.why + ' Post idea: ' + b.idea + '\\n' +
     (b.summary ? 'What the source says (first lines only): ' + b.summary + '\\n' : '') +
     'You only know the headline' + (b.summary ? ' and these lines' : '') + '. Do not invent numbers, dates, rates, versions or rules. Every fact you are not sure of goes in [CHECK: ...] so the editor verifies it against the source before publishing. ' +
@@ -382,7 +383,7 @@ const prompt = 'You write the news section of the website of NB-Systems, a Leban
   RULES + '\\n' +
   'Also write a LinkedIn version: 3 to 5 short lines in first person plural, ending with a line saying the full post is in the first comment (the link goes there, not in the text), at most 3 hashtags.\\n' +
   'Answer with JSON: {"slug": lowercase English words joined by hyphens, at most 6 words, ' + POST_JSON + ', "linkedin": the LinkedIn text in English}.';
-return [{ json: { ...$json, prompt } }];
+return [{ json: { ...pick, prompt } }];
 `;
 
 export const POST_FILE = `
@@ -440,13 +441,16 @@ export const DRAFT_MESSAGE = `
 ${POST_LIB}
 const s = $('Settings').first().json;
 const f = $('Post file').first().json;
-const host = f.source ? new URL(f.source).hostname.replace(/^www\\./, '') : 'NB-Systems';
+const host = f.source ? f.source.replace(/^https?:\\/\\/(www\\.)?/, '').split('/')[0] : 'NB-Systems'; // no URL in n8n's Code node
 const text = '✍️ <b>New post draft</b>: ' + esc(f.title) + '\\n' +
   'Affects: ' + esc(f.affects.join(', ')) + ' · Source: ' + esc(host) + (f.checks ? ' · <b>' + f.checks + ' fact(s) marked [CHECK]</b>' : '') + '\\n\\n' +
   'Written by: ' + esc(f.models.join(', ')) + '\\n\\n' +
   previews(s, f.branch, f.name) + '\\n\\n' +
   '💬 Reply to this message to ask about the post or to change it.';
-return [{ json: { text, draft_id: Number($json.id) } }];
+// By name, not $json: whatever node comes just before, the buttons must carry the draft's id.
+const draft_id = Number($('Record draft').first().json.id);
+if (!draft_id) throw new Error('Record draft saved no row, so the buttons would not work.');
+return [{ json: { text, draft_id } }];
 `;
 
 export const DIGEST_TEXT = `
@@ -499,7 +503,9 @@ return [{ json: { text: 'I write the news posts for the website.\\n\\n' +
 `;
 
 export const NO_TOPIC_TEXT = `
-return [{ json: { text: '⚠️ ' + $json.reason } }];
+// No topic left, or (no reason) the topic is already reserved by another tap that is writing it.
+return [{ json: { text: $json.reason ? '⚠️ ' + $json.reason
+  : '⏳ This post is already being written: the draft is on its way. If nothing arrives within 15 minutes, tap ✍️ again.' } }];
 `;
 
 export const CHECK_DRAFT = `
@@ -597,6 +603,33 @@ if (out.changed) {
 out.path = s.news_path + '/' + d.name + '.md';
 out.path_ar = s.news_path + '/ar/' + d.name + '.md';
 return [{ json: out }];
+`;
+
+export const FULL_POST = `
+// The whole post in Telegram, English then Arabic, before the message with the buttons: the new draft, or the new version after a change.
+${POST_LIB}
+const chat = $('Chat result').isExecuted;
+const f = chat ? $('Chat result').first().json : $('Post file').first().json;
+if (chat && !f.changed) return [];
+const inline = (t) => esc(t)
+  .replace(/\\[CHECK:[^\\]]*\\]/g, (c) => '⚠️ <b>' + c + '</b>')
+  .replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>')
+  .replace(/\\[([^\\]]+)\\]\\((https?:[^\\s)"]+)\\)/g, '<a href="$2">$1</a>');
+const line = (l) => {
+  const h = l.match(/^#+\\s+(.*)$/);
+  return h ? '<b>' + esc(h[1].replace(/\\*\\*/g, '')) + '</b>' : inline(l.replace(/^\\s*[*-]\\s+/, '• '));
+};
+// Telegram takes 4096 visible characters a message: split between paragraphs, so no tag is ever cut.
+const chunks = (flag, p) => {
+  const out = [];
+  let cur = flag + ' <b>' + esc(p.title) + '</b>\\n<i>' + esc(p.description) + '</i>';
+  for (const para of p.body.split(/\\n\\s*\\n/)) {
+    const html = para.split('\\n').map(line).join('\\n');
+    if (cur.length + html.length > 3800) { out.push(cur); cur = html; } else cur += '\\n\\n' + html;
+  }
+  return [...out, cur];
+};
+return [...chunks('🇬🇧', readFile(f.md)), ...chunks('🇱🇧', readFile(f.md_ar))].map((text) => ({ json: { text } }));
 `;
 
 export const CHAT_REPLY = `
@@ -713,7 +746,7 @@ const nodes = [
   pg('Digest news', [220, 500],
     "SELECT id, url, title, source, feed, score, area, why, for_clients, idea FROM news.items\nWHERE score >= $1 AND found_at > now() - interval '7 days' AND used_in_post IS NULL\nORDER BY score DESC, id DESC\nLIMIT 15;",
     "={{ [$('Settings').first().json.digest_min_score] }}", { alwaysOutputData: true }),
-  pg('Digest past topics', [440, 500], "SELECT topic FROM news.drafts WHERE status <> 'skipped';", null, { alwaysOutputData: true, executeOnce: true }),
+  pg('Digest past topics', [440, 500], "SELECT topic FROM news.drafts WHERE status <> 'skipped'\n  AND NOT (status = 'writing' AND created_at < now() - interval '15 minutes');", null, { alwaysOutputData: true, executeOnce: true }),
   code('Digest text', [660, 500], DIGEST_TEXT, { executeOnce: true }),
   telegram('Telegram digest', [880, 500], true),
   code('Post ideas', [1100, 500], POST_IDEAS, { executeOnce: true }),
@@ -748,10 +781,18 @@ const nodes = [
   pg('Chosen item', [1100, 900],
     "SELECT id, url, title, source, summary, score, area, why, for_clients, idea FROM news.items WHERE id = NULLIF($1, 'e')::bigint;",
     "={{ [$('Read Telegram').first().json.arg] }}", { alwaysOutputData: true }),
-  pg('Past topics', [1320, 800], "SELECT topic FROM news.drafts WHERE status <> 'skipped';", null, { alwaysOutputData: true, executeOnce: true }),
+  pg('Past topics', [1320, 800], "-- First releases reservations whose run failed (older than 15 minutes), so their topic can be written again.\n" +
+    "WITH stale AS (\n  UPDATE news.drafts SET status = 'skipped'\n  WHERE status = 'writing' AND created_at < now() - interval '15 minutes'\n  RETURNING id\n)\n" +
+    "SELECT topic FROM news.drafts WHERE status <> 'skipped' AND id NOT IN (SELECT id FROM stale);", null, { alwaysOutputData: true, executeOnce: true }),
   code('Pick topic', [1540, 800], PICK_TOPIC, { executeOnce: true }),
   ifSet('Has a topic?', [1760, 800], '={{ $json.topic }}'),
   code('No topic text', [1980, 980], NO_TOPIC_TEXT),
+  // Reserve the topic before writing, so a second tap (or the Wednesday pick at the same moment) does not write it twice.
+  // A reservation whose run failed is released after 15 minutes (by Past topics, just before).
+  pg('Reserve topic', [1980, 640],
+    "INSERT INTO news.drafts (topic, item_id, title, status)\nVALUES ($1, NULLIF($2::bigint, 0), 'Writing...', 'writing')\nON CONFLICT DO NOTHING\nRETURNING id;",
+    "={{ [$json.topic, $json.item_id ?? 0] }}", { alwaysOutputData: true }),
+  ifSet('Reserved?', [2200, 640], '={{ $json.id }}'),
   code('Post prompt', [1980, 800], POST_PROMPT),
   gemini('Gemini: write post', [2200, 800]),
   openrouter('Fallback: write post (OpenRouter)', [2200, 980], 'Post prompt'),
@@ -765,10 +806,14 @@ const nodes = [
   github('Open pull request', [3520, 800], 'POST', "'/pulls'",
     "{ title: $('Post file').first().json.pr_title, body: $('Post file').first().json.pr_body, head: $('Post file').first().json.branch, base: $('Settings').first().json.github_base }"),
   pg('Record draft', [3740, 800],
-    'WITH d AS (\n  INSERT INTO news.drafts (topic, item_id, title, pr_url, pr_number, branch, name, md_en, md_ar, sha_en, sha_ar, linkedin, models)\n' +
-    '  VALUES ($1, NULLIF($2::bigint, 0), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)\n  RETURNING id, item_id\n),\n' +
+    'WITH d AS (\n  UPDATE news.drafts SET status = \'open\', title = $3, pr_url = $4, pr_number = $5, branch = $6, name = $7, md_en = $8, md_ar = $9,\n' +
+    '    sha_en = $10, sha_ar = $11, linkedin = $12, models = $13::jsonb, created_at = now()\n' +
+    '  WHERE id = $14 AND topic = $1 AND item_id IS NOT DISTINCT FROM NULLIF($2::bigint, 0)\n  RETURNING id, item_id\n),\n' +
     'u AS (UPDATE news.items SET used_in_post = now() WHERE id = (SELECT item_id FROM d))\nSELECT id FROM d;',
-    "={{ [$('Post file').first().json.topic, $('Post file').first().json.item_id, $('Post file').first().json.title, $json.html_url, $json.number, $('Post file').first().json.branch, $('Post file').first().json.name, $('Post file').first().json.md, $('Post file').first().json.md_ar, $('Add post file').first().json.content.sha, $('Add Arabic file').first().json.content.sha, $('Post file').first().json.linkedin, JSON.stringify($('Post file').first().json.models)] }}"),
+    "={{ [$('Post file').first().json.topic, $('Post file').first().json.item_id, $('Post file').first().json.title, $json.html_url, $json.number, $('Post file').first().json.branch, $('Post file').first().json.name, $('Post file').first().json.md, $('Post file').first().json.md_ar, $('Add post file').first().json.content.sha, $('Add Arabic file').first().json.content.sha, $('Post file').first().json.linkedin, JSON.stringify($('Post file').first().json.models), $('Reserve topic').first().json.id] }}"),
+  // Above the buttons' branch on the canvas, so n8n runs it first. If it fails, the message with the buttons still goes out.
+  code('Full post', [3960, 620], FULL_POST, { onError: 'continueRegularOutput' }),
+  { ...tgSend('Telegram full post', [4180, 620]), onError: 'continueRegularOutput' },
   code('Draft message', [3960, 800], DRAFT_MESSAGE),
   tgSend('Telegram draft', [4180, 1000], draftButtons),
   // Replies to this message go to this draft.
@@ -802,6 +847,8 @@ const nodes = [
   }), onError: 'continueRegularOutput' },
   code('Published text', [2860, 1120], PUBLISHED_TEXT),
   github('Close pull request', [1760, 1280], 'PATCH', "'/pulls/' + $json.pr_number", "{ state: 'closed' }"),
+  // A published draft's branch is deleted by GitHub (repo setting). A branch already gone must not stop the skip.
+  { ...github('Delete branch', [1870, 1400], 'DELETE', "'/git/refs/heads/' + $('Check draft').first().json.branch"), onError: 'continueRegularOutput', alwaysOutputData: true },
   pg('Mark skipped', [1980, 1280],
     "WITH d AS (UPDATE news.drafts SET status = 'skipped' WHERE id = $1 RETURNING item_id)\nUPDATE news.items SET used_in_post = NULL WHERE id = (SELECT item_id FROM d);",
     "={{ [$('Check draft').first().json.id] }}", { alwaysOutputData: true }),
@@ -810,7 +857,7 @@ const nodes = [
   // Chat about the draft: the draft replied to, or the latest open one
   pg('Draft for chat', [1100, 1500],
     'SELECT ' + DRAFT_COLS + ', i.title AS item_title, i.url AS item_url, i.why AS item_why, i.summary AS item_summary\nFROM news.drafts d LEFT JOIN news.items i ON i.id = d.item_id\n' +
-    "WHERE d.status = 'open'\nORDER BY (d.tg_message_id = $1) DESC NULLS LAST, d.id DESC\nLIMIT 1;",
+    "WHERE d.status = 'open'\nORDER BY COALESCE(d.tg_message_id = $1, false) DESC, d.id DESC\nLIMIT 1;",
     "={{ [$('Read Telegram').first().json.reply_to] }}", { alwaysOutputData: true }),
   ifSet('Open draft?', [1320, 1500], '={{ $json.id }}'),
   code('No draft text', [1540, 1660], NO_DRAFT_TEXT),
@@ -873,7 +920,9 @@ const connections = {
   'Chosen item': to('Past topics'),
   'Past topics': to('Pick topic'),
   'Pick topic': to('Has a topic?'),
-  'Has a topic?': outs(['Post prompt'], ['No topic text']),
+  'Has a topic?': outs(['Reserve topic'], ['No topic text']),
+  'Reserve topic': to('Reserved?'),
+  'Reserved?': outs(['Post prompt'], ['No topic text']),
   'No topic text': to('Telegram reply'),
   'Post prompt': to('Gemini: write post'),
   'Gemini: write post': outs(['Post file'], ['Fallback: write post (OpenRouter)']),
@@ -884,7 +933,8 @@ const connections = {
   'Add post file': to('Add Arabic file'),
   'Add Arabic file': to('Open pull request'),
   'Open pull request': to('Record draft'),
-  'Record draft': to('Draft message'),
+  'Record draft': to('Full post', 'Draft message'),
+  'Full post': to('Telegram full post'),
   'Draft message': to('Telegram draft'),
   'Telegram draft': to('Save message id'),
 
@@ -897,7 +947,8 @@ const connections = {
   'LinkedIn image': to('Queue LinkedIn post'),
   'Queue LinkedIn post': to('Published text'),
   'Published text': to('Telegram reply'),
-  'Close pull request': to('Mark skipped'),
+  'Close pull request': to('Delete branch'),
+  'Delete branch': to('Mark skipped'),
   'Mark skipped': to('Skipped text'),
   'Skipped text': to('Telegram reply'),
 
@@ -911,7 +962,7 @@ const connections = {
   'Changed?': outs(['Update post file'], ['Save chat']),
   'Update post file': to('Update Arabic file'),
   'Update Arabic file': to('Save chat'),
-  'Save chat': to('Chat reply'),
+  'Save chat': to('Full post', 'Chat reply'),
   'Chat reply': to('Telegram draft'),
 
   'Help text': to('Telegram reply'),
