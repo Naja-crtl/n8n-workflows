@@ -43,6 +43,11 @@ const orScores = await run(src.PARSE_SCORES, { nodes: { ...S, 'Scoring prompt': 
 assert.deepEqual(orScores.map((s) => [s.json.id, s.json.score, s.json.area, s.json.for_clients]), [[5, 9, 'dotnet', true]]);
 const alert = await run(src.ALERT_TEXT, { nodes: { ...S, 'Unscored items': [{ json: { id: 5, url: 'https://n/1', title: 'A <b>' } }], 'Parse scores': scores } });
 assert.match(alert[0].json.text, /10\/10.*A &lt;b&gt;/s);
+assert.equal(alert[0].json.callback, 'w:5'); // the "Write this post" button
+// Stories already received are listed for the model, so it scores their repeats low.
+assert.doesNotMatch(prompt.prompt, /already received/);
+const again = (await run(src.SCORE_PROMPT, { nodes: S, input: [{ json: { id: '6', title: 't2', source: 's', feed: 'f', already_sent: ['IIS worm'] } }] }))[0].json;
+assert.match(again.prompt, /already received.*\["IIS worm"\]/s);
 
 // Monday: digest text, then post ideas (for clients, unused) + the next evergreen topic, each with its callback.
 const week = [

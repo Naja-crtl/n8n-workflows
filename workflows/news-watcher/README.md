@@ -14,13 +14,13 @@ Every trigger goes through **Settings** (feeds, areas, scores, evergreen topics,
 
 1. **Fetch news** (Code): reads each feed in Settings (RSS or Atom, or a Google News search) from the last 2 days, at most 15 items per feed. A failing feed is skipped; if all fail, the run stops and Error Alerts reports it.
 2. **Save new items** (Postgres): one row per link in `news.items`. A link already stored is ignored.
-3. **Unscored items**: everything from the last 3 days without a score (up to 150), so a run where the model failed is caught up the next day.
-4. **Scoring prompt**, **Gemini: score** (if Gemini still fails after 3 tries, for example "high demand", **Fallback: score (OpenRouter)** takes over with the free models in Settings), **Parse scores**, **Save scores**: one call scores all items against the `areas` in Settings, with what it affects and what to do, and whether business owners should hear about it (`for_clients`).
-5. **Alert text** and **Telegram alert**: only when something scored `alert_score` (8) or more, with sound. Quiet days send nothing.
+3. **Unscored items**: everything from the last 3 days without a score (up to 150), so a run where the model failed is caught up the next day. A headline already scored in the last 30 days is left out, even under another link.
+4. **Scoring prompt**, **Gemini: score** (if Gemini still fails after 3 tries, for example "high demand", **Fallback: score (OpenRouter)** takes over with the free models in Settings), **Parse scores**, **Save scores**: one call scores all items against the `areas` in Settings, with what it affects and what to do, and whether business owners should hear about it (`for_clients`). The prompt lists the stories of the last 14 days scored 5 or more, so the same story from another site scores 0 to 2 unless it brings something new to do.
+5. **Alert text** and **Telegram alert**: only when something scored `alert_score` (8) or more, with sound: one message per story, each with a ✍️ **Write this post** button. Quiet days send nothing.
 
 **Monday digest** (08:00)
 
-1. **Digest news**: the last 7 days scored `digest_min_score` (5) or more, without a post yet.
+1. **Digest news**: the last 7 days scored `digest_min_score` (5) up to 7, without a post yet. Alerts (8+) were already sent, so they are not repeated.
 2. **Telegram digest** (silent), then **Post ideas** and **Telegram post idea**: one message per idea (up to `post_ideas` news items marked for clients, plus the next unused evergreen topic), each with a ✍️ button.
 
 **Wednesday auto pick** (20:00): if no draft was made this week, **Pick topic** takes the best unused news item for clients scored `post_min_score` (7) or more, otherwise the next evergreen topic, and writes the draft as below.

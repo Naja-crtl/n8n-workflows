@@ -200,6 +200,7 @@ const items = $input.all().map((i) => i.json).filter((r) => r.id);
 if (!items.length) return [];
 const areas = Object.entries(s.areas).map(([k, v]) => '- ' + k + ': ' + v).join('\\n');
 const list = items.map((r) => ({ id: Number(r.id), title: r.title, source: r.source, feed: r.feed, ...(r.summary ? { summary: r.summary } : {}) }));
+const sent = items[0].already_sent ?? []; // headlines of the last 14 days' alerts and digest news (Unscored items)
 const prompt = 'You watch the news for NB-Systems, a small Lebanese company that builds and runs business software. What we run, and who we serve:\\n' + areas +
   '\\n\\nFor each item, score 0 to 10 how much it affects us or our clients, so we act on it:\\n' +
   '10: a security flaw or breaking change in something above that we must patch or check now (for example a critical IIS, ASP.NET, Windows or n8n vulnerability), or an official Lebanese change clients must apply now (a new VAT rate, invoice rules, pricing rules).\\n' +
@@ -207,6 +208,8 @@ const prompt = 'You watch the news for NB-Systems, a small Lebanese company that
   '4-6: useful to know, or a good topic to explain to clients.\\n' +
   '0-3: everything else: general tech news, funding rounds, opinion pieces, other countries, politics, minor releases with nothing that affects us.\\n' +
   'Repeats of the same story: score only the clearest one high, the rest 0-2.\\n' +
+  (sent.length ? 'We already received the stories below. Score an item about one of them 0-2, even from another site or with another headline, unless it brings a new action for us (for example a new patch or a new deadline):\\n' +
+    JSON.stringify(sent) + '\\n' : '') +
   'Answer with a JSON object {"items": [...]}, one entry per item: {"id": number, "score": number, "area": one of ' + JSON.stringify(Object.keys(s.areas)) +
   ', "why": one short sentence in English: what it affects and what we should do, ' +
   '"for_clients": true if business owners (not developers) should hear about it in a short post on our website, "idea": if for_clients, one sentence with the post idea, else ""}.\\n\\n' +
@@ -256,18 +259,17 @@ const fit = (head, lines, tail = '') => {
 `;
 
 export const ALERT_TEXT = `
-// Instant alert only for high scores. Nothing to say: no message.
+// Instant alert only for high scores, one message per story with a "Write this post" button (callback w:<news id>).
+// Nothing to say: no message.
 const s = $('Settings').first().json;
-${FIT}
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const byId = new Map($('Unscored items').all().map((i) => [Number(i.json.id), i.json]));
 const hot = $('Parse scores').all().map((i) => i.json).filter((r) => r.score >= s.alert_score).sort((a, b) => b.score - a.score);
-if (!hot.length) return [];
-const lines = hot.slice(0, 8).map((r) => {
+return hot.map((r) => {
   const n = byId.get(r.id) ?? {};
-  return '<b>' + r.score + '/10</b> · ' + esc(r.area) + '\\n<a href="' + esc(n.url) + '">' + esc(n.title) + '</a>\\n' + esc(r.why);
+  return { json: { text: '🔔 <b>News that needs action</b>\\n\\n<b>' + r.score + '/10</b> · ' + esc(r.area) +
+    '\\n<a href="' + esc(n.url) + '">' + esc(n.title) + '</a>\\n' + esc(r.why), callback: 'w:' + r.id } };
 });
-return [{ json: { text: fit('🔔 <b>News that needs action</b>\\n\\n', lines) } }];
 `;
 
 export const PICK_TOPIC = `
@@ -728,10 +730,13 @@ const nodes = [
   pg('Save new items', [440, 0],
     'INSERT INTO news.items (url, title, source, feed, summary, published_at)\nVALUES ($1, $2, $3, $4, $5, $6::timestamptz)\nON CONFLICT (url) DO NOTHING;',
     '={{ [$json.url, $json.title, $json.source, $json.feed, $json.summary, $json.published_at] }}'),
-  // Also picks up items a failed run left unscored (3-day window).
+  // Also picks up items a failed run left unscored (3-day window). The same headline under another link is left out;
+  // already_sent lets the model spot the same story under another headline.
   pg('Unscored items', [660, 0],
-    "SELECT id, url, title, source, feed, summary FROM news.items\nWHERE score IS NULL AND found_at > now() - interval '3 days'\nORDER BY id\nLIMIT 150;",
-    null, { executeOnce: true }),
+    "SELECT id, url, title, source, feed, summary,\n  (SELECT json_agg(o.title) FROM news.items o WHERE o.score >= $1 AND o.found_at > now() - interval '14 days') AS already_sent\n" +
+    "FROM news.items i\nWHERE score IS NULL AND found_at > now() - interval '3 days'\n" +
+    "  AND NOT EXISTS (SELECT 1 FROM news.items o WHERE o.score IS NOT NULL AND lower(o.title) = lower(i.title) AND o.found_at > now() - interval '30 days')\nORDER BY id\nLIMIT 150;",
+    "={{ [$('Settings').first().json.digest_min_score] }}", { executeOnce: true }),
   code('Scoring prompt', [880, 0], SCORE_PROMPT),
   gemini('Gemini: score', [1100, 0]),
   openrouter('Fallback: score (OpenRouter)', [1100, 180], 'Scoring prompt'),
@@ -740,12 +745,12 @@ const nodes = [
     'UPDATE news.items SET score = $2, area = $3, why = $4, for_clients = $5, idea = $6 WHERE id = $1;',
     '={{ [$json.id, $json.score, $json.area, $json.why, $json.for_clients, $json.idea] }}'),
   code('Alert text', [1760, 0], ALERT_TEXT, { executeOnce: true }),
-  telegram('Telegram alert', [1980, 0], false),
+  tgSend('Telegram alert', [1980, 0], buttons([['✍️ Write this post', '={{ $json.callback }}']])),
 
-  // Monday: digest, then one message per post idea with a button
+  // Monday: digest, then one message per post idea with a button. Stories already sent as an alert are left out.
   pg('Digest news', [220, 500],
-    "SELECT id, url, title, source, feed, score, area, why, for_clients, idea FROM news.items\nWHERE score >= $1 AND found_at > now() - interval '7 days' AND used_in_post IS NULL\nORDER BY score DESC, id DESC\nLIMIT 15;",
-    "={{ [$('Settings').first().json.digest_min_score] }}", { alwaysOutputData: true }),
+    "SELECT id, url, title, source, feed, score, area, why, for_clients, idea FROM news.items\nWHERE score >= $1 AND score < $2 AND found_at > now() - interval '7 days' AND used_in_post IS NULL\nORDER BY score DESC, id DESC\nLIMIT 15;",
+    "={{ [$('Settings').first().json.digest_min_score, $('Settings').first().json.alert_score] }}", { alwaysOutputData: true }),
   pg('Digest past topics', [440, 500], "SELECT topic FROM news.drafts WHERE status <> 'skipped'\n  AND NOT (status = 'writing' AND created_at < now() - interval '15 minutes');", null, { alwaysOutputData: true, executeOnce: true }),
   code('Digest text', [660, 500], DIGEST_TEXT, { executeOnce: true }),
   telegram('Telegram digest', [880, 500], true),
